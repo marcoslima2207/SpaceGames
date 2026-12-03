@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe, UpperCasePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
 import { AccountSummary, Game, GamesService } from './games.service';
 
 @Component({
   selector: 'sg-account-page',
   standalone: true,
-  imports: [RouterLink, UpperCasePipe, DatePipe, DecimalPipe],
+  imports: [RouterLink, UpperCasePipe, DatePipe, DecimalPipe, FormsModule],
   templateUrl: './account-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -17,6 +19,9 @@ export class AccountPageComponent implements OnInit {
   readonly games = signal<Game[]>([]);
   readonly account = signal<AccountSummary | undefined>(undefined);
   readonly authenticated = signal(Boolean(localStorage.getItem('spacegames_access')));
+  readonly message = signal('');
+  readonly checkingOut = signal(false);
+  confirmSimulation = false;
   readonly title = this.mode === 'biblioteca' ? 'Minha biblioteca' : this.mode === 'favoritos' ? 'Meus favoritos' : this.mode === 'perfil' ? 'Meu perfil' : 'Seu carrinho';
   readonly description = this.mode === 'biblioteca' ? 'Tudo o que você já conquistou, em um só lugar.' : this.mode === 'favoritos' ? 'Os jogos que você quer acompanhar de perto.' : this.mode === 'perfil' ? 'Sua identidade e seu histórico no SpaceGames.' : 'Sua próxima sessão começa aqui.';
 
@@ -30,7 +35,25 @@ export class AccountPageComponent implements OnInit {
   }
 
   checkout(): void {
-    this.gamesService.checkout().subscribe(() => this.loadAccount());
+    if (this.checkingOut()) return;
+    this.message.set('');
+    if (!this.confirmSimulation) {
+      this.message.set('Confirme a simulação de compra para continuar.');
+      return;
+    }
+    this.checkingOut.set(true);
+    this.gamesService.checkout(this.confirmSimulation).pipe(
+      finalize(() => this.checkingOut.set(false))
+    ).subscribe({
+      next: () => {
+        this.confirmSimulation = false;
+        this.message.set('Simulação concluída. Os jogos estão na sua biblioteca.');
+        this.loadAccount();
+      },
+      error: (response: { error?: { detail?: string } }) => {
+        this.message.set(response.error?.detail || 'Não foi possível concluir a simulação.');
+      }
+    });
   }
 
   private loadAccount(): void {
@@ -39,7 +62,10 @@ export class AccountPageComponent implements OnInit {
         this.account.set(account);
         this.games.set(this.mode === 'biblioteca' ? account.biblioteca : this.mode === 'favoritos' ? account.favoritos : this.mode === 'perfil' ? [] : account.carrinho.map((item) => item.jogo));
       },
-      error: () => this.authenticated.set(false)
+      error: (response: { status?: number }) => {
+        if (response.status === 401) this.authenticated.set(false);
+        this.message.set('Não foi possível carregar sua conta. Tente novamente.');
+      }
     });
   }
   imageUrl(game: Game): string { return game.imagem_url_publica || game.imagem || 'https://placehold.co/900x560/120b20/d0b2ff?text=SPACEGAMES'; }

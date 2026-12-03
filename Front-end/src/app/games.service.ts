@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { API_URL } from './api.config';
 
@@ -17,8 +17,7 @@ export interface Game {
   desenvolvedor?: string;
   avaliacao?: number | string;
   ano_lancamento?: number;
-  link_download?: string;
-  arquivo_instalacao?: string;
+  download_disponivel?: boolean;
 }
 
 export interface AccountSummary {
@@ -66,8 +65,16 @@ export class GamesService {
     return this.http.post(`${API_URL}/api/jogos/${gameId}/gratuito/`, {}, { headers: this.authHeaders() });
   }
 
-  checkout(): Observable<unknown> {
-    return this.http.post(`${API_URL}/api/carrinho/finalizar/`, {}, { headers: this.authHeaders() });
+  checkout(confirmSimulation: boolean): Observable<unknown> {
+    return this.http.post(`${API_URL}/api/carrinho/finalizar/`, {
+      confirm_simulation: confirmSimulation
+    }, { headers: this.authHeaders() });
+  }
+
+  downloadGame(gameId: number): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${API_URL}/api/jogos/${gameId}/download/`, {
+      headers: this.authHeaders(), responseType: 'blob', observe: 'response'
+    });
   }
 
   removeFromCart(itemId: number): Observable<unknown> {

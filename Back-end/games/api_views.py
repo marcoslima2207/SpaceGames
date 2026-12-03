@@ -1,5 +1,6 @@
-from django.contrib.auth.models import User
 from django.shortcuts import get_object_or_404
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
@@ -12,7 +13,9 @@ from .serializers import (
     ClienteSerializer,
     VendaSerializer,
     AvaliacaoSerializer,
+    RegistrationSerializer,
 )
+from .services import checkout_demo, download_game
 
 from .permissions import (
     IsAdmin,
@@ -45,17 +48,13 @@ class VendaViewSet(viewsets.ModelViewSet):
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def register_api(request):
-    username = request.data.get('username', '').strip()
-    email = request.data.get('email', '').strip()
-    password = request.data.get('password', '')
-    first_name = request.data.get('first_name', '').strip()
-
-    if not username or not email or not password:
-        return Response({'detail': 'Preencha usuário, e-mail e senha.'}, status=status.HTTP_400_BAD_REQUEST)
-    if User.objects.filter(username=username).exists():
+    serializer = RegistrationSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    try:
+        with transaction.atomic():
+            user = serializer.save()
+    except IntegrityError:
         return Response({'detail': 'Este usuário já existe.'}, status=status.HTTP_400_BAD_REQUEST)
-
-    user = User.objects.create_user(username=username, email=email, password=password, first_name=first_name)
     refresh = RefreshToken.for_user(user)
     return Response({'access': str(refresh.access_token), 'refresh': str(refresh)}, status=status.HTTP_201_CREATED)
 
@@ -131,13 +130,22 @@ def add_free_game_api(request, jogo_id):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def checkout_api(request):
-    items = Carrinho.objects.filter(usuario=request.user).select_related('jogo')
-    if not items.exists():
-        return Response({'detail': 'Seu carrinho está vazio.'}, status=status.HTTP_400_BAD_REQUEST)
-    for item in items:
-        Biblioteca.objects.get_or_create(usuario=request.user, jogo=item.jogo, defaults={'preco_pago': item.jogo.preco})
-    items.delete()
-    return _auth_game_response(request, 'Compra finalizada com sucesso.')
+    if request.data.get('confirm_simulation') is not True:
+        return Response(
+            {'detail': 'Confirme a simulação de compra para continuar.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    try:
+        checkout_demo(request.user)
+    except ValidationError as error:
+        return Response({'detail': error.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
+    return _auth_game_response(request, 'Simulação concluída. Jogos adicionados à biblioteca.')
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def download_game_api(request, jogo_id):
+    return download_game(request.user, jogo_id)
 
 
 @api_view(['GET', 'POST'])

@@ -14,6 +14,8 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from .models import Jogo, Categoria, Favorito, Carrinho, Biblioteca, Cliente
 from .forms import CadastroForm, PerfilForm
+from django.core.exceptions import ValidationError
+from .services import checkout_demo, download_game
 
 from rest_framework import viewsets
 from .models import Jogo
@@ -257,32 +259,16 @@ def remover_carrinho(request, item_id):
 @login_required
 @require_POST
 def finalizar_compra(request):
-    """Finaliza a compra — move itens do carrinho para a Biblioteca"""
-    itens = Carrinho.objects.filter(
-        usuario=request.user
-    ).select_related('jogo')
-
-    if not itens.exists():
-        messages.warning(request, 'Seu carrinho está vazio!')
+    """Executa a simulação confirmada pelo usuário."""
+    if request.POST.get('confirm_simulation') != 'yes':
+        messages.error(request, 'Confirme a simulação de compra para continuar.')
         return redirect('carrinho')
-
-    comprados = []
-    for item in itens:
-        # Adiciona à biblioteca (ignora se já existir)
-        Biblioteca.objects.get_or_create(
-            usuario=request.user,
-            jogo=item.jogo,
-            defaults={'preco_pago': item.jogo.preco}
-        )
-        comprados.append(item.jogo.titulo)
-
-    # Limpa o carrinho
-    itens.delete()
-
-    nomes = ', '.join(comprados[:3])
-    if len(comprados) > 3:
-        nomes += f' e mais {len(comprados) - 3}'
-    messages.success(request, f'Compra finalizada! {nomes} adicionado(s) à sua biblioteca! 🎉')
+    try:
+        checkout_demo(request.user)
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+        return redirect('carrinho')
+    messages.success(request, 'Simulação concluída. Jogos adicionados à sua biblioteca.')
     return redirect('biblioteca')
 
 
@@ -385,24 +371,6 @@ def criar_cliente(request):
         'games/cliente_form.html'
     )
 
-from django.http import HttpResponseRedirect
-from django.contrib.auth.decorators import login_required
-
 @login_required
 def download_jogo(request, jogo_id):
-
-    jogo = get_object_or_404(Jogo, id=jogo_id)
-
-    possui = Biblioteca.objects.filter(
-        usuario=request.user,
-        jogo=jogo
-    ).exists()
-
-    if not possui:
-        messages.error(
-            request,
-            "Você precisa possuir este jogo para baixar."
-        )
-        return redirect('detalhe_jogo', jogo_id=jogo.id)
-
-    return HttpResponseRedirect(jogo.link_download)
+    return download_game(request.user, jogo_id, redirect_external=True)

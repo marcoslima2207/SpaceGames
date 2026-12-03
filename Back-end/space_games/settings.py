@@ -104,6 +104,8 @@ CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+CORS_EXPOSE_HEADERS = ['Content-Disposition']
+DEMO_CHECKOUT_ENABLED = os.getenv('DEMO_CHECKOUT_ENABLED', 'true').lower() == 'true'
 
 # Para usar PostgreSQL, comente o bloco acima e descomente abaixo:
 # DATABASES = {

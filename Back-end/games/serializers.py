@@ -1,10 +1,17 @@
 from rest_framework import serializers
+from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from .models import Jogo, Cliente, Venda, Avaliacao
 
 
 class JogoSerializer(serializers.ModelSerializer):
     categoria_nome = serializers.SerializerMethodField()
     imagem_url_publica = serializers.SerializerMethodField()
+    download_disponivel = serializers.SerializerMethodField()
+
+    def get_download_disponivel(self, obj):
+        return bool(obj.link_download or obj.arquivo_instalacao)
 
     def get_categoria_nome(self, obj):
         return obj.categoria.nome if obj.categoria else None
@@ -19,6 +26,37 @@ class JogoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Jogo
         fields = '__all__'
+        extra_kwargs = {
+            'link_download': {'write_only': True},
+            'arquivo_instalacao': {'write_only': True},
+        }
+
+
+class RegistrationSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField(required=True)
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+    password_confirm = serializers.CharField(write_only=True, required=False, trim_whitespace=False)
+
+    class Meta:
+        model = User
+        fields = ['username', 'email', 'first_name', 'password', 'password_confirm']
+
+    def validate(self, attrs):
+        confirmation = attrs.pop('password_confirm', attrs['password'])
+        if confirmation != attrs['password']:
+            raise serializers.ValidationError({'password_confirm': 'As senhas devem ser iguais.'})
+        user = User(
+            username=attrs['username'], email=attrs['email'],
+            first_name=attrs.get('first_name', ''),
+        )
+        try:
+            validate_password(attrs['password'], user=user)
+        except ValidationError as error:
+            raise serializers.ValidationError({'password': error.messages})
+        return attrs
+
+    def create(self, validated_data):
+        return User.objects.create_user(**validated_data)
 
 
 class ClienteSerializer(serializers.ModelSerializer):

@@ -1,0 +1,175 @@
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
+from django.db import IntegrityError
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+
+from .models import Biblioteca, Carrinho, Jogo
+from .services import checkout_demo
+
+
+class AccountSecurityTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user('owner', password='Test-password!83')
+        cls.other = User.objects.create_user('other', password='Test-password!84')
+        cls.game = Jogo.objects.create(
+            titulo='Protected game', preco='10.00',
+            link_download='https://example.com/private-game.zip',
+        )
+
+    def setUp(self):
+        self.client = APIClient()
+
+    def register(self, **changes):
+        payload = {
+            'username': 'new-player', 'email': 'player@example.com',
+            'password': 'Distinct-passphrase!84',
+            'password_confirm': 'Distinct-passphrase!84',
+        }
+        payload.update(changes)
+        return self.client.post('/api/auth/register/', payload, format='json')
+
+    def test_registration_validates_password_email_and_confirmation(self):
+        cases = [
+            {'password': 'a', 'password_confirm': 'a'},
+            {'email': 'invalid'},
+            {'password_confirm': 'another-password'},
+            {'username': 'invalid name!'},
+            {'email': None},
+        ]
+        for changes in cases:
+            with self.subTest(changes=changes):
+                self.assertEqual(self.register(**changes).status_code, 400)
+                self.assertFalse(User.objects.filter(username='new-player').exists())
+
+    def test_valid_registration_returns_tokens_and_hashes_password(self):
+        response = self.register()
+        self.assertEqual(response.status_code, 201)
+        self.assertIn('access', response.data)
+        self.assertIn('refresh', response.data)
+        self.assertTrue(User.objects.get(username='new-player').check_password('Distinct-passphrase!84'))
+        self.assertEqual(self.register().status_code, 400)
+
+    def test_existing_api_clients_can_register_without_confirmation_field(self):
+        payload = {
+            'username': 'api-player', 'email': 'api@example.com',
+            'password': 'Distinct-passphrase!85',
+        }
+        self.assertEqual(self.client.post('/api/auth/register/', payload).status_code, 201)
+
+    def test_catalog_and_account_do_not_expose_download_locations(self):
+        for path in ('/api/jogos/', f'/api/jogos/{self.game.pk}/'):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            game = response.data[0] if isinstance(response.data, list) else response.data
+            self.assertTrue(game['download_disponivel'])
+            self.assertNotIn('link_download', game)
+            self.assertNotIn('arquivo_instalacao', game)
+        Biblioteca.objects.create(usuario=self.owner, jogo=self.game)
+        self.client.force_authenticate(self.owner)
+        game = self.client.get('/api/auth/me/').data['biblioteca'][0]
+        self.assertNotIn('link_download', game)
+        self.assertNotIn('arquivo_instalacao', game)
+
+    def test_download_requires_authentication_and_library_ownership(self):
+        path = f'/api/jogos/{self.game.pk}/download/'
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.get(path).status_code, 403)
+        Biblioteca.objects.create(usuario=self.owner, jogo=self.game)
+        self.client.force_authenticate(self.owner)
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['url'], self.game.link_download)
+        self.assertEqual(response['Cache-Control'], 'private, no-store')
+
+    def test_download_accepts_jwt_and_refresh_token_can_renew_access(self):
+        Biblioteca.objects.create(usuario=self.owner, jogo=self.game)
+        tokens = self.client.post('/api/token/', {'username': 'owner', 'password': 'Test-password!83'}).data
+        renewed = self.client.post('/api/token/refresh/', {'refresh': tokens['refresh']})
+        self.assertEqual(renewed.status_code, 200)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {renewed.data['access']}")
+        self.assertEqual(self.client.get(f'/api/jogos/{self.game.pk}/download/').status_code, 200)
+
+    def test_uploaded_installation_is_served_only_to_its_owner(self):
+        with TemporaryDirectory() as directory, override_settings(MEDIA_ROOT=directory):
+            self.game.link_download = ''
+            self.game.arquivo_instalacao.save('setup.bin', ContentFile(b'installer-content'))
+            Biblioteca.objects.create(usuario=self.owner, jogo=self.game)
+            self.client.force_authenticate(self.owner)
+            response = self.client.get(f'/api/jogos/{self.game.pk}/download/')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(b''.join(response.streaming_content), b'installer-content')
+            self.assertIn('attachment;', response['Content-Disposition'])
+            response.close()
+
+    def test_missing_download_returns_not_found(self):
+        self.game.link_download = ''
+        self.game.save()
+        Biblioteca.objects.create(usuario=self.owner, jogo=self.game)
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.get(f'/api/jogos/{self.game.pk}/download/').status_code, 404)
+
+    def test_legacy_download_still_checks_library_membership(self):
+        self.client.force_login(self.other)
+        path = f'/download/{self.game.pk}/'
+        self.assertEqual(self.client.get(path).status_code, 403)
+        self.client.force_login(self.owner)
+        Biblioteca.objects.create(usuario=self.owner, jogo=self.game)
+        self.assertRedirects(self.client.get(path), self.game.link_download, fetch_redirect_response=False)
+
+    def test_checkout_requires_explicit_simulation_confirmation(self):
+        self.client.force_authenticate(self.owner)
+        Carrinho.objects.create(usuario=self.owner, jogo=self.game)
+        path = '/api/carrinho/finalizar/'
+        self.assertEqual(self.client.post(path).status_code, 400)
+        self.assertEqual(self.client.post(path, {'confirm_simulation': 'true'}).status_code, 400)
+        self.assertFalse(Biblioteca.objects.filter(usuario=self.owner).exists())
+        response = self.client.post(path, {'confirm_simulation': True}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Simulação', response.data['detail'])
+        self.assertEqual(Biblioteca.objects.get(usuario=self.owner, jogo=self.game).preco_pago, 0)
+        self.assertFalse(Carrinho.objects.filter(usuario=self.owner).exists())
+        self.assertEqual(self.client.post(path, {'confirm_simulation': True}, format='json').status_code, 400)
+
+    @override_settings(DEMO_CHECKOUT_ENABLED=False)
+    def test_disabled_simulation_preserves_cart(self):
+        self.client.force_authenticate(self.owner)
+        Carrinho.objects.create(usuario=self.owner, jogo=self.game)
+        response = self.client.post('/api/carrinho/finalizar/', {'confirm_simulation': True}, format='json')
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Carrinho.objects.filter(usuario=self.owner).exists())
+        self.assertFalse(Biblioteca.objects.filter(usuario=self.owner).exists())
+
+    def test_legacy_checkout_cannot_bypass_confirmation(self):
+        self.client.force_login(self.owner)
+        Carrinho.objects.create(usuario=self.owner, jogo=self.game)
+        self.client.post('/carrinho/finalizar/')
+        self.assertFalse(Biblioteca.objects.filter(usuario=self.owner).exists())
+        self.assertTrue(Carrinho.objects.filter(usuario=self.owner).exists())
+        self.client.post('/carrinho/finalizar/', {'confirm_simulation': 'yes'})
+        self.assertTrue(Biblioteca.objects.filter(usuario=self.owner).exists())
+
+    def test_checkout_rolls_back_if_part_of_the_operation_fails(self):
+        second = Jogo.objects.create(titulo='Second game', preco='20.00')
+        Carrinho.objects.create(usuario=self.owner, jogo=self.game)
+        Carrinho.objects.create(usuario=self.owner, jogo=second)
+        create_entry = Biblioteca.objects.get_or_create
+        calls = 0
+
+        def fail_second_entry(**kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise IntegrityError('Simulated failure')
+            return create_entry(**kwargs)
+
+        with patch('games.services.Biblioteca.objects.get_or_create', side_effect=fail_second_entry):
+            with self.assertRaises(IntegrityError):
+                checkout_demo(self.owner)
+        self.assertFalse(Biblioteca.objects.filter(usuario=self.owner).exists())
+        self.assertEqual(Carrinho.objects.filter(usuario=self.owner).count(), 2)
