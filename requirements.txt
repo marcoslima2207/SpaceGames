@@ -5,3 +5,5 @@ djangorestframework-simplejwt>=5.3
 django-cors-headers>=4.4
 gunicorn>=22.0
 whitenoise>=6.7
+dj-database-url>=3.0,<4.0
+psycopg[binary]>=3.2,<4.0

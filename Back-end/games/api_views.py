@@ -3,7 +3,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser, SAFE_METHODS
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import Jogo, Cliente, Venda, Carrinho, Favorito, Biblioteca, Avaliacao
@@ -23,7 +23,11 @@ from .permissions import (
 class JogoViewSet(viewsets.ModelViewSet):
     queryset = Jogo.objects.all()
     serializer_class = JogoSerializer
-    permission_classes = [AllowAny]
+
+    def get_permissions(self):
+        if self.request.method in SAFE_METHODS:
+            return [AllowAny()]
+        return [(IsAdminUser | IsFuncionarioOuAdmin)()]
 
 
 class ClienteViewSet(viewsets.ModelViewSet):
@@ -59,10 +63,14 @@ def register_api(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def account_summary(request):
+    return Response(_account_data(request))
+
+
+def _account_data(request):
     favorite_games = Jogo.objects.filter(favoritos__usuario=request.user).distinct()
     library_games = Jogo.objects.filter(biblioteca__usuario=request.user).distinct()
     cart_items = Carrinho.objects.filter(usuario=request.user).select_related('jogo')
-    return Response({
+    return {
         'user': {
             'username': request.user.username,
             'email': request.user.email,
@@ -77,11 +85,11 @@ def account_summary(request):
             'quantidade': item.quantidade,
             'subtotal': item.get_subtotal(),
         } for item in cart_items],
-    })
+    }
 
 
 def _auth_game_response(request, message):
-    return Response({'detail': message, 'account': account_summary(request).data})
+    return Response({'detail': message, 'account': _account_data(request)})
 
 
 @api_view(['POST'])

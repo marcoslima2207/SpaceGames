@@ -8,6 +8,7 @@ venv/
 **/dist/
 **/.angular/
 **/static/angular/
+**/staticfiles/
 
 **/media/downloads/
 *.7z

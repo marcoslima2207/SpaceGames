@@ -1,3 +1,3 @@
-export const API_URL = window.location.hostname === 'localhost'
+export const API_URL = ['localhost', '127.0.0.1'].includes(window.location.hostname)
   ? ''
-  : 'https://spacegames-production.up.railway.app';
+  : 'https://spacegames-api.onrender.com';
