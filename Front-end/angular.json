@@ -17,7 +17,13 @@
             "browser": "src/main.ts",
             "polyfills": ["zone.js"],
             "tsConfig": "tsconfig.app.json",
-            "assets": [],
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "../Back-end/static/img",
+                "output": "assets"
+              }
+            ],
             "styles": ["src/styles.css", "src/profile.css"]
           },
           "configurations": {

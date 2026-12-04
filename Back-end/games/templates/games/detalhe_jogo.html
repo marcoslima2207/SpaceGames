@@ -15,7 +15,7 @@
     border-radius: 16px;
     width: 100%;
     max-height: 380px;
-    object-fit: cover;
+    object-fit: contain;
     box-shadow: 0 20px 60px rgba(0,0,0,.5);
   }
 
@@ -55,10 +55,10 @@
 
       <!-- CAPA -->
       <div class="col-md-4 col-lg-3">
-        <img src="{{ jogo.get_imagem_url }}"
+        <img loading="lazy" decoding="async" src="{{ jogo.get_imagem_url }}" data-game-cover
              alt="{{ jogo.titulo }}"
              class="jogo-cover"
-             onerror="this.src='https://via.placeholder.com/400x380/0d1b2a/00d4ff?text=🎮'">
+             onerror="this.onerror=null;this.src='{% static 'img/default_game.svg' %}'">
       </div>
 
       <!-- INFO -->
@@ -194,7 +194,7 @@
         <div class="col-md-3">
           <a href="{% url 'detalhe_jogo' rel.id %}">
             <div style="background:var(--sg-surface); padding:10px; border-radius:10px;">
-              <img src="{{ rel.get_imagem_url }}" style="width:100%; border-radius:8px;">
+              <img loading="lazy" decoding="async" alt="{{ rel.titulo }}" src="{{ rel.get_imagem_url }}" data-game-cover style="width:100%; border-radius:8px;">
               <p>{{ rel.titulo }}</p>
             </div>
           </a>

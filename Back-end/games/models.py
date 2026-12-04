@@ -6,6 +6,7 @@ Define todas as tabelas do banco de dados usando Django ORM
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
+from django.templatetags.static import static
 
 class Cliente(models.Model):
     nome = models.CharField(max_length=100)
@@ -119,7 +120,7 @@ class Jogo(models.Model):
             return self.imagem.url
         if self.imagem_url:
             return self.imagem_url
-        return '/static/img/default_game.png'
+        return static('img/default_game.svg')
 
     def get_preco_display(self):
         """Retorna preço formatado"""
@@ -319,5 +320,3 @@ class Perfil(models.Model):
 
     def __str__(self):
         return f'{self.usuario.username} - {self.tipo}'
-
-    

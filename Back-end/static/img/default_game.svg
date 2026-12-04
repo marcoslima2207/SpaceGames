@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800" role="img" aria-labelledby="title description">
+  <title id="title">SpaceGames</title>
+  <desc id="description">Capa indisponível</desc>
+  <rect width="600" height="800" fill="#0e0a18"/>
+  <rect x="30" y="30" width="540" height="740" rx="12" fill="#05040a" stroke="#2b2140" stroke-width="2"/>
+  <rect x="230" y="260" width="140" height="140" rx="28" fill="#7624b8"/>
+  <text x="300" y="352" text-anchor="middle" font-family="Arial,sans-serif" font-size="55" font-weight="700" fill="#f7f1ff">SG</text>
+  <text x="300" y="480" text-anchor="middle" font-family="Arial,sans-serif" font-size="38" font-weight="700" fill="#f7f1ff">SPACEGAMES</text>
+  <text x="300" y="525" text-anchor="middle" font-family="Arial,sans-serif" font-size="23" fill="#d0b2ff">CAPA INDISPONÍVEL</text>
+</svg>

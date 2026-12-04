@@ -1,4 +1,4 @@
-<section class="auth-page"><div class="auth-panel"><div class="auth-heading"><span class="auth-rocket"><img src="https://media.tenor.com/TaksN5IX-xIAAAAi/rocket-space.gif" alt="Foguete pixelado"></span><p class="eyebrow dark">SPACEGAMES ACCOUNT</p><h1>{{ register ? 'Criar conta' : 'Entrar na conta' }}</h1><p>{{ register ? 'Junte-se à galáxia e organize suas aventuras.' : 'Retome sua próxima aventura.' }}</p></div>
+<section class="auth-page"><div class="auth-panel"><div class="auth-heading"><span class="auth-rocket"><img sgImage decoding="async" width="64" height="64" src="assets/rocket.gif" alt="Foguete pixelado"></span><p class="eyebrow dark">SPACEGAMES ACCOUNT</p><h1>{{ register ? 'Criar conta' : 'Entrar na conta' }}</h1><p>{{ register ? 'Junte-se à galáxia e organize suas aventuras.' : 'Retome sua próxima aventura.' }}</p></div>
   <form (ngSubmit)="submit(authForm)" #authForm="ngForm">
     @if (error()) {<p class="form-error">{{ error() }}</p>}
     @if (register) {<label>Nome<input name="name" [(ngModel)]="name" required placeholder="Seu nome"></label>}

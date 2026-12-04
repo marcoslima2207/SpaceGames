@@ -2,11 +2,13 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Game, GamesService } from './games.service';
+import { ImageDirective } from './image.directive';
+import { gameImageUrl } from './game-image';
 
 @Component({
   selector: 'sg-home',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, ImageDirective],
   templateUrl: './home.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -48,8 +50,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   selectCategory(category: number | 'all'): void { this.category.set(category); }
   nextHero(): void { const total = this.featured().length; if (total) this.heroIndex.update((index) => (index + 1) % total); }
   previousHero(): void { const total = this.featured().length; if (total) this.heroIndex.update((index) => (index - 1 + total) % total); }
-  imageUrl(game: Game): string { return game.imagem_url_publica || game.imagem || '/media/jogos/space-default.jpg'; }
-  onImageError(event: Event): void { (event.target as HTMLImageElement).src = 'https://placehold.co/900x560/10242d/e7f4ef?text=SPACEGAMES'; }
+  imageUrl = gameImageUrl;
   formatPrice(game: Game): string { return game.gratuito ? 'Grátis' : Number(game.preco).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
   completeMission(): void {
     if (this.missionComplete()) return;

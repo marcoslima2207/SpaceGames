@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}Minha Biblioteca — Space_Games{% endblock %}
 
 {% block extra_css %}
@@ -15,7 +16,7 @@
     border-color: var(--sg-accent);
   }
   .bib-card img {
-    width: 100%; height: 160px; object-fit: cover;
+    width: 100%; aspect-ratio: 3 / 4; height: auto; object-fit: contain;
   }
   .bib-badge {
     background: rgba(0,230,118,.15);
@@ -50,9 +51,9 @@
     <div class="col">
       <div class="bib-card h-100">
         <a href="{% url 'detalhe_jogo' item.jogo.id %}">
-          <img src="{{ item.jogo.get_imagem_url }}"
+          <img loading="lazy" decoding="async" src="{{ item.jogo.get_imagem_url }}" data-game-cover
                alt="{{ item.jogo.titulo }}"
-               onerror="this.src='https://via.placeholder.com/400x160/0d1b2a/00e676?text=🎮'">
+               onerror="this.onerror=null;this.src='{% static 'img/default_game.svg' %}'">
         </a>
         <div class="p-3">
           <h6 style="font-family:var(--font-brand); font-size:.8rem; font-weight:700;"

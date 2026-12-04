@@ -125,15 +125,15 @@
     /* ✔ CORREÇÃO DAS IMAGENS */
     .game-card img {
       width: 100%;
-      aspect-ratio: 16 / 9;   /* padrão profissional */
-      object-fit: cover;      /* não distorce */
+      aspect-ratio: 3 / 4;   /* padrão profissional */
+      object-fit: contain;    /* preserva a capa completa */
       object-position: center;
       display: block;
       transition: transform .3s ease;
     }
 
     .game-card:hover img {
-      transform: scale(1.05);
+      opacity: .96;
     }
 
     /* ── BADGES ───────────────────────── */
@@ -166,6 +166,15 @@
     ::-webkit-scrollbar { width: 6px; }
     ::-webkit-scrollbar-thumb { background: var(--sg-border); }
     ::-webkit-scrollbar-thumb:hover { background: var(--sg-accent); }
+
+    img[data-game-cover] { object-fit: contain !important; object-position: center; background: var(--sg-surface); }
+    .game-card img[data-game-cover], .bib-card img[data-game-cover] { display: block; padding: 10px; }
+    .featured-background[data-game-cover] { left: auto; right: 0; width: 44%; padding: 24px; }
+    .featured-content { max-width: 48%; }
+    @media (max-width: 600px) {
+      .featured-background[data-game-cover] { opacity: .35; width: 100%; }
+      .featured-content { max-width: none; }
+    }
   </style>
 
   {% block extra_css %}{% endblock %}

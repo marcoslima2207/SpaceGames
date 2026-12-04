@@ -11,6 +11,56 @@ from .models import Biblioteca, Carrinho, Jogo
 from .services import checkout_demo
 
 
+class CatalogImageTests(TestCase):
+    def test_seeded_catalog_has_all_25_covers_in_the_repository(self):
+        from pathlib import Path
+        from django.conf import settings
+        from django.core.management import call_command
+        from PIL import Image
+
+        call_command('seed_catalog', verbosity=0)
+        self.assertEqual(Jogo.objects.count(), 25)
+        for game in Jogo.objects.all():
+            with self.subTest(game=game.titulo):
+                self.assertTrue(game.imagem)
+                self.assertFalse(game.imagem_url)
+                self.assertTrue(game.get_imagem_url().startswith(settings.MEDIA_URL))
+                path = Path(game.imagem.path)
+                self.assertTrue(path.is_file())
+                with Image.open(path) as cover:
+                    cover.verify()
+
+    def test_missing_cover_has_an_available_local_fallback(self):
+        from django.contrib.staticfiles import finders
+
+        game = Jogo(titulo='Missing image')
+        self.assertEqual(game.get_imagem_url(), '/static/img/default_game.svg')
+        self.assertIsNotNone(finders.find('img/default_game.svg'))
+        self.assertIsNotNone(finders.find('img/rocket.gif'))
+
+    def test_cover_migration_updates_legacy_urls_and_preserves_custom_images(self):
+        from importlib import import_module
+        from types import SimpleNamespace
+        from django.apps import apps
+        from django.db import connection
+
+        migration = import_module('games.migrations.0009_bundle_catalog_covers')
+        old, custom = migration.COVERS[:2]
+        legacy = Jogo.objects.create(pk=old['pk'], titulo='Legacy', imagem=None, imagem_url=old['url'])
+        edited = Jogo.objects.create(
+            pk=custom['pk'], titulo='Custom', imagem='jogos/custom.jpg', imagem_url=custom['url'],
+        )
+        editor = SimpleNamespace(connection=connection)
+        migration.use_bundled_covers(apps, editor)
+        migration.use_bundled_covers(apps, editor)
+        legacy.refresh_from_db()
+        edited.refresh_from_db()
+        self.assertEqual(legacy.imagem.name, old['file'])
+        self.assertIsNone(legacy.imagem_url)
+        self.assertEqual(edited.imagem.name, 'jogos/custom.jpg')
+        self.assertEqual(edited.imagem_url, custom['url'])
+
+
 class AccountSecurityTests(TestCase):
     @classmethod
     def setUpTestData(cls):

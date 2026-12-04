@@ -115,7 +115,7 @@
     border-color: var(--sg-accent);
   }
   .featured-card img {
-    width: 100%; height: 220px; object-fit: cover;
+    width: 100%; aspect-ratio: 3 / 4; height: auto; object-fit: contain;
   }
   .featured-card .card-body { padding: 1.25rem; }
   .featured-card .card-title {
@@ -215,11 +215,11 @@
                     <div class="featured-slide">
 
                         <!-- Imagem do jogo -->
-                        <img
-                            src="{{ jogo.get_imagem_url }}"
+                        <img loading="eager" decoding="async"
+                            src="{{ jogo.get_imagem_url }}" data-game-cover
                             alt="{{ jogo.titulo }}"
                             class="featured-background"
-                            onerror="this.src='https://via.placeholder.com/1600x600/0d1b2a/00d4ff?text=🎮'"
+                            onerror="this.onerror=null;this.src='{% static 'img/default_game.svg' %}'"
                         >
 
                         <!-- Escurece a imagem para o texto ficar legível -->
@@ -312,9 +312,9 @@
         <a href="{% url 'detalhe_jogo' jogo.id %}" class="text-decoration-none">
           <div class="featured-card h-100">
             <div class="position-relative">
-              <img src="{{ jogo.get_imagem_url }}"
+              <img loading="lazy" decoding="async" src="{{ jogo.get_imagem_url }}" data-game-cover
                    alt="{{ jogo.titulo }}"
-                   onerror="this.src='https://via.placeholder.com/400x220/0d1b2a/00d4ff?text=🎮'">
+                   onerror="this.onerror=null;this.src='{% static 'img/default_game.svg' %}'">
               <span class="position-absolute top-0 end-0 m-2 badge-featured">⭐</span>
             </div>
             <div class="card-body">

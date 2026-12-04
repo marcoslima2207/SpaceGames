@@ -3,12 +3,14 @@ import { DatePipe, DecimalPipe, UpperCasePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { ImageDirective } from './image.directive';
+import { gameImageUrl } from './game-image';
 import { AccountSummary, Game, GamesService } from './games.service';
 
 @Component({
   selector: 'sg-account-page',
   standalone: true,
-  imports: [RouterLink, UpperCasePipe, DatePipe, DecimalPipe, FormsModule],
+  imports: [RouterLink, UpperCasePipe, DatePipe, DecimalPipe, FormsModule, ImageDirective],
   templateUrl: './account-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -68,5 +70,5 @@ export class AccountPageComponent implements OnInit {
       }
     });
   }
-  imageUrl(game: Game): string { return game.imagem_url_publica || game.imagem || 'https://placehold.co/900x560/120b20/d0b2ff?text=SPACEGAMES'; }
+  imageUrl = gameImageUrl;
 }

@@ -6,9 +6,9 @@
     {% endif %}
     <div class="game-card h-100">
       <a href="{% url 'detalhe_jogo' jogo.id %}">
-        <img src="{{ jogo.get_imagem_url }}"
+        <img loading="lazy" decoding="async" src="{{ jogo.get_imagem_url }}" data-game-cover
              alt="{{ jogo.titulo }}"
-             onerror="this.src='https://via.placeholder.com/400x180/0d1b2a/00d4ff?text=🎮'">
+             onerror="this.onerror=null;this.src='{% static 'img/default_game.svg' %}'">
       </a>
       <div class="card-body d-flex flex-column">
         <h6 class="card-title mb-1">
