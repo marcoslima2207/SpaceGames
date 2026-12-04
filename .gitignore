@@ -15,3 +15,7 @@ venv/
 *.zip
 
 .env
+.env.*
+!.env.example
+**/private-backups/
+*backup*.json

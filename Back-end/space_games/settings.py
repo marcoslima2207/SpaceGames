@@ -4,7 +4,7 @@ Space_Games - Configurações do projeto Django
 
 from pathlib import Path
 import os
-import dj_database_url
+from .database import database_config
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -84,21 +84,8 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'space_games.wsgi.application'
 
-# Banco de dados SQLite (padrão) — troque por PostgreSQL em produção
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
-
-if os.getenv('DATABASE_URL'):
-    DATABASES['default'] = dj_database_url.parse(
-        os.environ['DATABASE_URL'], conn_max_age=60, conn_health_checks=True,
-        ssl_require=True,
-    )
-elif os.getenv('RENDER') == 'true':
-    raise ImproperlyConfigured('Defina DATABASE_URL para preservar os dados no Render.')
+DATABASE_SCHEMA = os.getenv('DATABASE_SCHEMA', '').strip()
+DATABASES = {'default': database_config(BASE_DIR, os.environ)}
 
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
@@ -106,18 +93,6 @@ SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 CORS_EXPOSE_HEADERS = ['Content-Disposition']
 DEMO_CHECKOUT_ENABLED = os.getenv('DEMO_CHECKOUT_ENABLED', 'true').lower() == 'true'
-
-# Para usar PostgreSQL, comente o bloco acima e descomente abaixo:
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': 'space_games_db',
-#         'USER': 'postgres',
-#         'PASSWORD': 'sua_senha',
-#         'HOST': 'localhost',
-#         'PORT': '5432',
-#     }
-# }
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},

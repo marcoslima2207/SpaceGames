@@ -27,6 +27,12 @@ SpaceGames/
 
 No workspace, `Front-end/` contém a implementação Angular e `Back-end/` contém o projeto Django. O Angular é responsável pela experiência visual e navegação. O Django fornece a API REST, autenticação JWT, regras de negócio, persistência, mídia e painel administrativo.
 
+## Banco PostgreSQL / Supabase
+
+O backend aceita PostgreSQL por `DATABASE_URL`. Para hospedar usuários e jogos
+no Supabase com schema privado e preservar os logins existentes, siga
+[o procedimento de configuração e migração](Back-end/SUPABASE.md).
+
 ## Executar
 
 ### Executar tudo (Windows)
