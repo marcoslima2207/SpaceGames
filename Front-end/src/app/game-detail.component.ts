@@ -1,3 +1,4 @@
+import { Observable } from 'rxjs';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -91,7 +92,7 @@ export class GameDetailComponent implements OnInit {
     });
   }
 
-  private runAction(action: (id: number) => ReturnType<GamesService['toggleFavorite']>, success: string): void {
+  private runAction(action: (id: number) => Observable<unknown>, success: string): void {
     const current = this.game();
     if (!current) return;
     if (!localStorage.getItem('spacegames_access')) { this.router.navigateByUrl('/login'); return; }

@@ -53,8 +53,8 @@ export class GamesService {
     });
   }
 
-  toggleFavorite(gameId: number): Observable<unknown> {
-    return this.http.post(`${API_URL}/api/jogos/${gameId}/favorito/`, {}, { headers: this.authHeaders() });
+  toggleFavorite(gameId: number): Observable<{ account: AccountSummary }> {
+    return this.http.post<{ account: AccountSummary }>(`${API_URL}/api/jogos/${gameId}/favorito/`, {}, { headers: this.authHeaders() });
   }
 
   addToCart(gameId: number): Observable<unknown> {
