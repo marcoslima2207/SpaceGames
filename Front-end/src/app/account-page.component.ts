@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { DatePipe, DecimalPipe, UpperCasePipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet, UpperCasePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
@@ -10,7 +10,7 @@ import { AccountSummary, Game, GamesService } from './games.service';
 @Component({
   selector: 'sg-account-page',
   standalone: true,
-  imports: [RouterLink, UpperCasePipe, DatePipe, DecimalPipe, FormsModule, ImageDirective],
+  imports: [RouterLink, UpperCasePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, ImageDirective],
   templateUrl: './account-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
