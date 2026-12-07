@@ -1,3 +1,6 @@
+from base64 import b64encode
+
+from django.contrib.auth.models import User
 from django.shortcuts import get_object_or_404
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -7,13 +10,14 @@ from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser, SAFE_METHODS
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Jogo, Cliente, Venda, Carrinho, Favorito, Biblioteca, Avaliacao
+from .models import Jogo, Cliente, Venda, Carrinho, Favorito, Biblioteca, Avaliacao, AccountAvatar
 from .serializers import (
     JogoSerializer,
     ClienteSerializer,
     VendaSerializer,
     AvaliacaoSerializer,
     RegistrationSerializer,
+    AccountUpdateSerializer,
 )
 from .services import checkout_demo, download_game
 
@@ -59,10 +63,32 @@ def register_api(request):
     return Response({'access': str(refresh.access_token), 'refresh': str(refresh)}, status=status.HTTP_201_CREATED)
 
 
-@api_view(['GET'])
+@api_view(['GET', 'PATCH'])
 @permission_classes([IsAuthenticated])
 def account_summary(request):
-    return Response(_account_data(request))
+    if request.method == 'PATCH':
+        serializer = AccountUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        changes = serializer.validated_data
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=request.user.pk)
+            if 'first_name' in changes:
+                user.first_name = changes['first_name']
+                user.save(update_fields=['first_name'])
+                request.user.first_name = user.first_name
+            if 'avatar' in changes:
+                AccountAvatar.objects.update_or_create(user=user, defaults={'image': changes['avatar']})
+            elif changes['remove_avatar']:
+                AccountAvatar.objects.filter(user=user).delete()
+
+    account = _account_data(request)
+    image = AccountAvatar.objects.filter(user=request.user).values_list('image', flat=True).first()
+    account['user']['avatar_url'] = (
+        'data:image/webp;base64,' + b64encode(image).decode('ascii') if image else None
+    )
+    response = Response(account)
+    response['Cache-Control'] = 'private, no-store'
+    return response
 
 
 def _account_data(request):

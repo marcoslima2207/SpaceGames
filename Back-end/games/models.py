@@ -320,3 +320,8 @@ class Perfil(models.Model):
 
     def __str__(self):
         return f'{self.usuario.username} - {self.tipo}'
+
+
+class AccountAvatar(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    image = models.BinaryField()

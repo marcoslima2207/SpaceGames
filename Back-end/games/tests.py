@@ -1,8 +1,12 @@
+from base64 import b64decode
+from io import BytesIO
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 from django.db import IntegrityError
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
@@ -223,3 +227,39 @@ class AccountSecurityTests(TestCase):
                 checkout_demo(self.owner)
         self.assertFalse(Biblioteca.objects.filter(usuario=self.owner).exists())
         self.assertEqual(Carrinho.objects.filter(usuario=self.owner).count(), 2)
+
+
+class AccountProfileTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('player')
+        self.other = User.objects.create_user('another-player')
+        self.client = APIClient()
+        self.url = '/api/auth/me/'
+
+    def test_profile_requires_login(self):
+        self.assertEqual(self.client.patch(self.url, {'first_name': 'Novo nome'}).status_code, 401)
+
+    def test_profile_updates_name_and_persists_normalized_avatar(self):
+        self.client.force_authenticate(self.user)
+        buffer = BytesIO()
+        Image.new('RGB', (640, 320), 'blue').save(buffer, format='PNG')
+        upload = SimpleUploadedFile('profile.png', buffer.getvalue(), content_type='image/png')
+        response = self.client.patch(self.url, {'first_name': 'Novo nome', 'avatar': upload}, format='multipart')
+        self.assertEqual(response.status_code, 200, response.data)
+        account = self.client.get(self.url).data
+        self.assertEqual(account['user']['first_name'], 'Novo nome')
+        with Image.open(BytesIO(b64decode(account['user']['avatar_url'].split(',', 1)[1]))) as image:
+            self.assertEqual((image.format, image.size), ('WEBP', (256, 128)))
+        self.client.force_authenticate(self.other)
+        self.assertIsNone(self.client.get(self.url).data['user']['avatar_url'])
+        self.client.force_authenticate(self.user)
+        removed = self.client.patch(self.url, {'remove_avatar': True}, format='json')
+        self.assertIsNone(removed.data['user']['avatar_url'])
+
+    def test_invalid_image_leaves_the_profile_unchanged(self):
+        self.client.force_authenticate(self.user)
+        upload = SimpleUploadedFile('profile.png', b'not an image', content_type='image/png')
+        response = self.client.patch(self.url, {'first_name': 'Ignored', 'avatar': upload}, format='multipart')
+        self.assertEqual(response.status_code, 400)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, '')

@@ -1,3 +1,6 @@
+from io import BytesIO
+
+from PIL import Image, ImageOps
 from rest_framework import serializers
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
@@ -78,3 +81,29 @@ class AvaliacaoSerializer(serializers.ModelSerializer):
         model = Avaliacao
         fields = ['id', 'jogo', 'usuario', 'usuario_nome', 'nota', 'comentario', 'data_criacao']
         read_only_fields = ['usuario']
+
+
+class AccountUpdateSerializer(serializers.Serializer):
+    first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    avatar = serializers.FileField(required=False)
+    remove_avatar = serializers.BooleanField(required=False, default=False)
+
+    def validate(self, data):
+        if data.get('remove_avatar') and 'avatar' in data:
+            raise serializers.ValidationError('Escolha entre enviar e remover a foto.')
+        return data
+
+    def validate_avatar(self, upload):
+        if upload.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError('A imagem deve ter até 5 MB.')
+        try:
+            with Image.open(upload, formats=['JPEG', 'PNG', 'WEBP']) as source:
+                if source.width * source.height > 12_000_000:
+                    raise serializers.ValidationError('A imagem deve ter até 12 megapixels.')
+                image = ImageOps.exif_transpose(source)
+                image.thumbnail((256, 256))
+                output = BytesIO()
+                image.convert('RGBA').save(output, format='WEBP', quality=85)
+                return output.getvalue()
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
+            raise serializers.ValidationError('Envie uma imagem válida em JPG, PNG ou WebP.') from error
