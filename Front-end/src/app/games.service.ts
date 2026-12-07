@@ -21,7 +21,7 @@ export interface Game {
 }
 
 export interface AccountSummary {
-  user: { username: string; email: string; first_name: string; date_joined: string };
+  user: { username: string; email: string; first_name: string; date_joined: string; avatar_url?: string | null };
   favoritos: Game[];
   biblioteca: Game[];
   carrinho: { id: number; jogo: Game; quantidade: number; subtotal: number | string }[];
@@ -51,6 +51,14 @@ export class GamesService {
     return this.http.get<AccountSummary>(`${API_URL}/api/auth/me/`, {
       headers: new HttpHeaders({ Authorization: `Bearer ${token}` })
     });
+  }
+
+  updateAccount(name: string, avatar: File | null, removeAvatar: boolean): Observable<AccountSummary> {
+    const data = new FormData();
+    data.set('first_name', name);
+    if (avatar) data.set('avatar', avatar);
+    if (removeAvatar) data.set('remove_avatar', 'true');
+    return this.http.patch<AccountSummary>(`${API_URL}/api/auth/me/`, data, { headers: this.authHeaders() });
   }
 
   toggleFavorite(gameId: number): Observable<{ account: AccountSummary }> {

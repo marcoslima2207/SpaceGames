@@ -4,17 +4,84 @@
   </span>
 </ng-template>
 <div class="account-scene">
-@if (mode === 'biblioteca' || mode === 'favoritos' || mode === 'carrinho') {
   <sg-space-sky />
-}
 <section class="account-page"><div class="account-heading"><div><p class="eyebrow dark">SPACEGAMES / {{ mode | uppercase }}</p><h1>{{ title }}</h1><p>{{ description }}</p></div><a routerLink="/" class="secondary-button">Explorar jogos <span>→</span></a></div>
 @if (message()) {<p class="form-notice" role="status">{{ message() }}</p>}
-@if (!authenticated()) {<div class="empty-state compact">@if (mode === 'perfil') {
-  <span class="empty-icon" aria-hidden="true">🚀</span>
-} @else {
-  <ng-container [ngTemplateOutlet]="accountRocket" />
-}<h2>Entre para acessar sua conta</h2><p>Seu histórico, favoritos e carrinho ficam guardados aqui.</p><a routerLink="/login" class="primary-button">Entrar na conta</a></div>}
-@else if (mode === 'perfil' && account(); as profile) {<div class="profile-card"><span class="profile-avatar">{{ profile.user.username.slice(0, 1).toUpperCase() }}</span><div><p class="eyebrow dark">JOGADOR SPACEGAMES</p><h2>{{ profile.user.first_name || profile.user.username }}</h2><p>{{ profile.user.email }}</p><span>Conta criada em {{ profile.user.date_joined | date:'dd/MM/yyyy' }}</span></div></div>}
+@if (!authenticated()) {
+  <div class="empty-state compact">
+    <ng-container [ngTemplateOutlet]="accountRocket" />
+    <h2>Entre para acessar sua conta</h2>
+    <p>Seu histórico, favoritos e carrinho ficam guardados aqui.</p>
+    <a routerLink="/login" class="primary-button">Entrar na conta</a>
+  </div>
+} @else if (accountLoading() && !account()) {
+  <div class="empty-state compact" role="status">
+    <ng-container [ngTemplateOutlet]="accountRocket" />
+    <p>Carregando sua conta…</p>
+  </div>
+} @else if (accountError()) {
+  <div class="empty-state compact">
+    <p role="alert">Não foi possível carregar sua conta.</p>
+    <button type="button" class="secondary-button" (click)="loadAccount()">Tentar novamente</button>
+  </div>
+} @else if (mode === 'perfil' && account(); as profile) {
+  <div class="profile-overview">
+    <section class="profile-card" aria-labelledby="profile-name">
+      <span class="profile-avatar" aria-hidden="true">
+        @if (profile.user.avatar_url; as avatar) { <img [src]="avatar" alt=""> }
+        @else { {{ (profile.user.first_name || profile.user.username).charAt(0).toUpperCase() }} }
+      </span>
+      <div class="profile-identity">
+        <h2 id="profile-name">{{ profile.user.first_name || profile.user.username }}</h2>
+        <p>&#64;{{ profile.user.username }}</p>
+        @if (profile.user.email) { <p>{{ profile.user.email }}</p> }
+        <p>Na SpaceGames desde {{ profile.user.date_joined | date:'dd/MM/yyyy' }}</p>
+        @if (!editingProfile()) {
+          <button type="button" class="secondary-button" (click)="editProfile()">Editar perfil</button>
+        }
+      </div>
+    </section>
+    <section class="profile-progress" aria-labelledby="profile-level">
+      <h2 id="profile-level">Nível {{ progress.level() }}</h2>
+      <p>{{ progress.xp() }} XP</p>
+      <span class="orbit-xp" role="progressbar" aria-label="Progresso para o próximo nível"
+        [attr.aria-valuenow]="progress.levelProgress()"><i [style.width.%]="progress.levelProgress()"></i></span>
+      <small>Progresso salvo neste navegador</small>
+    </section>
+  </div>
+  @if (editingProfile()) {
+    <form class="profile-edit" aria-labelledby="profile-edit-title" (ngSubmit)="saveProfile()">
+      <h2 id="profile-edit-title">Editar perfil</h2>
+      <label for="profile-display-name">Nome de exibição</label>
+      <input id="profile-display-name" name="first_name" [(ngModel)]="profileName" maxlength="150" [disabled]="savingProfile()">
+      <label for="profile-photo">Foto do perfil</label>
+      <input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp"
+        aria-describedby="profile-photo-help" (change)="selectAvatar($event)" [disabled]="savingProfile()">
+      <small id="profile-photo-help">JPG, PNG ou WebP de até 5 MB.</small>
+      @if (selectedAvatar(); as photo) {
+        <p role="status">Foto selecionada: {{ photo.name }}</p>
+        <button type="button" class="secondary-button" [disabled]="savingProfile()"
+          (click)="selectedAvatar.set(null); profileError.set('')">Descartar foto selecionada</button>
+      } @else if (removeAvatar()) {
+        <p role="status">A foto será removida ao salvar.</p>
+        <button type="button" class="secondary-button" [disabled]="savingProfile()"
+          (click)="removeAvatar.set(false)">Manter foto atual</button>
+      } @else if (profile.user.avatar_url) {
+        <button type="button" class="secondary-button" [disabled]="savingProfile()" (click)="clearAvatar()">Remover foto atual</button>
+      }
+      @if (profileError()) { <p role="alert">{{ profileError() }}</p> }
+      <div class="profile-edit-actions">
+        <button type="submit" class="primary-button" [disabled]="savingProfile()">{{ savingProfile() ? 'Salvando…' : 'Salvar perfil' }}</button>
+        <button type="button" class="secondary-button" [disabled]="savingProfile()" (click)="editingProfile.set(false)">Cancelar</button>
+      </div>
+    </form>
+  }
+  <nav class="profile-shortcuts" aria-label="Atalhos da conta">
+    <a routerLink="/biblioteca"><strong>{{ profile.biblioteca.length }}</strong><span>Jogos na biblioteca</span><span aria-hidden="true">→</span></a>
+    <a routerLink="/favoritos"><strong>{{ profile.favoritos.length }}</strong><span>Jogos favoritos</span><span aria-hidden="true">→</span></a>
+    <a routerLink="/carrinho"><strong>{{ profile.carrinho.length }}</strong><span>Jogos no carrinho</span><span aria-hidden="true">→</span></a>
+  </nav>
+}
 @else if (mode === 'carrinho' && account(); as cart) { @if (cart.carrinho.length) {<div class="cart-list">@for (item of cart.carrinho; track item.id) {<article class="cart-item"><img sgImage decoding="async" loading="lazy" width="600" height="800" [src]="imageUrl(item.jogo)" [alt]="item.jogo.titulo"><div><p>{{ item.jogo.categoria_nome || 'Jogo digital' }}</p><h2>{{ item.jogo.titulo }}</h2><span>{{ item.quantidade }} unidade(s) · {{ item.subtotal | number:'1.2-2' }}</span></div><button class="secondary-button" (click)="removeFromCart(item.id)">Remover</button></article>}</div><form (ngSubmit)="checkout()"><p>Simulação de compra para demonstração acadêmica. Os valores exibidos são de referência.</p><label><input type="checkbox" name="confirmSimulation" [(ngModel)]="confirmSimulation" required> Confirmo que desejo simular esta compra.</label><button class="primary-button checkout-button" type="submit" [disabled]="checkingOut()">{{ checkingOut() ? 'Aguarde...' : 'Simular compra' }} <span>→</span></button></form>} @else {<div class="empty-state compact"><ng-container [ngTemplateOutlet]="accountRocket" /><h2>Seu carrinho está vazio</h2><p>Explore o catálogo para encontrar sua próxima aventura.</p><a routerLink="/" class="primary-button">Explorar catálogo</a></div>}}
 @else if (games().length) {<div class="account-grid">@for (game of games(); track game.id) {<a class="account-card" [routerLink]="['/jogo', game.id]"><img sgImage decoding="async" loading="lazy" width="600" height="800" [src]="imageUrl(game)" [alt]="game.titulo"><div><p>{{ game.categoria_nome || 'Jogo digital' }}</p><h2>{{ game.titulo }}</h2><span>{{ game.gratuito ? 'Grátis' : 'Ver detalhes' }} →</span></div></a>}</div>}
 @else {<div class="empty-state compact"><ng-container [ngTemplateOutlet]="accountRocket" /><h2>Ainda não há jogos aqui</h2><p>Explore o catálogo para começar sua coleção.</p><a routerLink="/" class="primary-button">Explorar catálogo</a></div>}

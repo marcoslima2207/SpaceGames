@@ -1,0 +1,21 @@
+<details class="profile-menu" #profileMenu (keydown.escape)="dismissProfileMenu($event)">
+  <summary aria-label="Perfil">
+    <ng-content>
+      <span class="profile-menu-icon" aria-hidden="true"></span>Perfil
+    </ng-content>
+  </summary>
+  <nav class="profile-dropdown" aria-label="Menu do perfil">
+    @if (isLoggedIn()) {
+      <a routerLink="/perfil" (click)="closeProfileMenu()">Meu perfil</a>
+    } @else {
+      <a routerLink="/login" (click)="closeProfileMenu()">Entrar</a>
+      <a routerLink="/cadastro" (click)="closeProfileMenu()">Criar conta</a>
+    }
+    <a routerLink="/biblioteca" (click)="closeProfileMenu()">Minha biblioteca</a>
+    <a routerLink="/favoritos" (click)="closeProfileMenu()">Meus favoritos</a>
+    <a routerLink="/carrinho" (click)="closeProfileMenu()">Meu carrinho</a>
+    @if (isLoggedIn()) {
+      <button type="button" (click)="logout()">Sair da conta</button>
+    }
+  </nav>
+</details>

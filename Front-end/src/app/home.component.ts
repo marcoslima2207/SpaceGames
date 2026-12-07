@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Game, GamesService } from './games.service';
+import { PlayerProgressService } from './player-progress.service';
+import { ProfileMenuComponent } from './profile-menu.component';
 import { SpaceSkyComponent } from './space-sky.component';
 import { ImageDirective } from './image.directive';
 import { gameImageUrl } from './game-image';
@@ -9,7 +11,7 @@ import { gameImageUrl } from './game-image';
 @Component({
   selector: 'sg-home',
   standalone: true,
-  imports: [FormsModule, RouterLink, ImageDirective, SpaceSkyComponent],
+  imports: [FormsModule, RouterLink, ImageDirective, SpaceSkyComponent, ProfileMenuComponent],
   templateUrl: './home.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -17,10 +19,9 @@ export class HomeComponent implements OnInit {
   private readonly gamesService = inject(GamesService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  readonly xp = signal(Number(localStorage.getItem('spacegames_xp') || 740));
-  readonly level = computed(() => Math.floor(this.xp() / 1000) + 1);
-  readonly levelProgress = computed(() => this.xp() % 1000 / 10);
+  readonly progress = inject(PlayerProgressService);
   readonly username = signal('Visitante');
+  readonly avatarUrl = signal<string | null>(null);
   readonly favoriteIds = signal<number[]>([]);
   readonly pendingFavorites = signal<number[]>([]);
   readonly favoriteMessage = signal('');
@@ -30,7 +31,6 @@ export class HomeComponent implements OnInit {
   readonly query = signal('');
   readonly freeOnly = signal(false);
   readonly category = signal<number | 'all'>('all');
-  readonly missionComplete = signal(localStorage.getItem('spacegames_mission') === 'complete');
   readonly sessionGames = computed(() => {
     const games = this.games();
     const titles = ['halo: combat evolved', 'halo 2', 'sonic the hedgehog', 'manhunt'];
@@ -63,6 +63,7 @@ export class HomeComponent implements OnInit {
       this.gamesService.getAccountSummary().subscribe({
         next: account => {
           this.username.set(account.user.first_name || account.user.username);
+          this.avatarUrl.set(account.user.avatar_url ?? null);
           this.favoriteIds.set(account.favoritos.map(game => game.id));
         },
         error: () => this.username.set('Visitante')
@@ -119,13 +120,5 @@ export class HomeComponent implements OnInit {
         this.favoriteMessage.set('Não foi possível atualizar o favorito. Tente novamente.');
       }
     });
-  }
-
-  completeMission(): void {
-    if (this.missionComplete()) return;
-    this.missionComplete.set(true);
-    this.xp.update(value => value + 120);
-    localStorage.setItem('spacegames_mission', 'complete');
-    localStorage.setItem('spacegames_xp', String(this.xp()));
   }
 }

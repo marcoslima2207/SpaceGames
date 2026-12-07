@@ -6,15 +6,20 @@
       <h1>Seu próximo jogo está aqui.</h1>
       <span>Explore o catálogo e guarde seus favoritos.</span>
     </div>
-    <div class="orbit-player" title="Seu progresso de jogador">
-      <span class="orbit-avatar" aria-hidden="true">{{ username().charAt(0).toUpperCase() }}</span>
-      <div>
-        <strong>{{ username() }} · Nível {{ level() }}</strong>
-        <span>{{ xp() }} XP</span>
+    <sg-profile-menu class="player-profile-menu">
+      <span class="orbit-player">
+      <span class="orbit-avatar" aria-hidden="true">
+        @if (avatarUrl(); as avatar) { <img [src]="avatar" alt=""> }
+        @else { {{ username().charAt(0).toUpperCase() }} }
+      </span>
+      <span class="orbit-player-details">
+        <strong>{{ username() }} · Nível {{ progress.level() }}</strong>
+        <span>{{ progress.xp() }} XP</span>
         <span class="orbit-xp" role="progressbar" aria-label="Progresso para o próximo nível"
-          [attr.aria-valuenow]="levelProgress()"><i [style.width.%]="levelProgress()"></i></span>
-      </div>
-    </div>
+          [attr.aria-valuenow]="progress.levelProgress()"><i [style.width.%]="progress.levelProgress()"></i></span>
+      </span>
+      </span>
+    </sg-profile-menu>
   </header>
   @if (loading()) {
     <section class="loading-state" role="status">
@@ -38,9 +43,9 @@
       <section class="orbit-panel orbit-mission">
         <small>MISSÃO DIÁRIA</small>
         <h2>Descubra uma nova aventura.</h2>
-        <p>{{ missionComplete() ? 'Missão concluída. Você ganhou 120 XP.' : 'Explore o catálogo e encontre um jogo para sua coleção.' }}</p>
+        <p>{{ progress.missionComplete() ? 'Missão concluída. Você ganhou 120 XP.' : 'Explore o catálogo e encontre um jogo para sua coleção.' }}</p>
         <a class="orbit-button" [routerLink]="[]" fragment="catalogo" queryParamsHandling="preserve"
-          (click)="completeMission()">Explorar jogos <span aria-hidden="true">→</span></a>
+          (click)="progress.completeMission()">Explorar jogos <span aria-hidden="true">→</span></a>
       </section>
     </div>
     @if (sessionGames().length) {

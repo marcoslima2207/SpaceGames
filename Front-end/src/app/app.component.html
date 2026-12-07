@@ -10,12 +10,6 @@
         <a routerLink="/biblioteca" routerLinkActive="active">Biblioteca</a>
         <a routerLink="/favoritos" routerLinkActive="active">Favoritos</a>
         <a routerLink="/carrinho" routerLinkActive="active">Carrinho</a>
-        @if (isLoggedIn()) {
-          <a routerLink="/perfil" routerLinkActive="active">Perfil</a>
-          <button class="nav-action" type="button" (click)="logout()">Sair</button>
-        } @else {
-          <a routerLink="/login" routerLinkActive="active">Entrar</a>
-        }
       </nav>
       <form class="top-search" (ngSubmit)="search()" role="search">
         <button type="submit" aria-label="Buscar"><span class="search-icon" aria-hidden="true"></span></button>
@@ -26,6 +20,7 @@
         <span aria-hidden="true">{{ darkMode() ? '☼' : '☾' }}</span>
         {{ darkMode() ? 'Modo claro' : 'Modo escuro' }}
       </button>
+      <sg-profile-menu class="header-profile-menu" />
     </header>
   </div>
 
