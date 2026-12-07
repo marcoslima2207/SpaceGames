@@ -5,11 +5,12 @@ import { finalize } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { API_URL } from './api.config';
 import { ImageDirective } from './image.directive';
+import { SpaceSkyComponent } from './space-sky.component';
 
 @Component({
   selector: 'sg-auth-page',
   standalone: true,
-  imports: [FormsModule, RouterLink, ImageDirective],
+  imports: [FormsModule, RouterLink, ImageDirective, SpaceSkyComponent],
   templateUrl: './auth-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })

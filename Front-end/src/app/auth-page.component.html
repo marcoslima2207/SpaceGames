@@ -1,3 +1,5 @@
+<div class="account-scene">
+  @if (!register) { <sg-space-sky /> }
 <section class="auth-page"><div class="auth-panel"><div class="auth-heading"><span class="auth-rocket"><img sgImage decoding="async" width="64" height="64" src="assets/rocket.gif" alt="Foguete pixelado"></span><p class="eyebrow dark">SPACEGAMES ACCOUNT</p><h1>{{ register ? 'Criar conta' : 'Entrar na conta' }}</h1><p>{{ register ? 'Junte-se à galáxia e organize suas aventuras.' : 'Retome sua próxima aventura.' }}</p></div>
   <form (ngSubmit)="submit(authForm)" #authForm="ngForm">
     @if (error()) {<p class="form-error">{{ error() }}</p>}
@@ -12,3 +14,4 @@
   </form>
   <p class="auth-switch">{{ register ? 'Já tem uma conta?' : 'Ainda não tem conta?' }} <a [routerLink]="register ? '/login' : '/cadastro'">{{ register ? 'Entrar' : 'Criar conta grátis' }}</a></p>
 </div></section>
+</div>
