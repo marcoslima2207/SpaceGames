@@ -198,9 +198,12 @@ footer { align-items: center; border-top: 1px solid var(--line); color: var(--mu
 .theme-toggle span { font-size: 20px; }
 .theme-root :focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
 
-.orbit-landing {
+.orbit-landing, .account-scene {
   position: relative;
   isolation: isolate;
+}
+
+.orbit-landing {
   padding-bottom: 26px;
 }
 

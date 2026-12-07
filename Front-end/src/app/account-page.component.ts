@@ -3,6 +3,7 @@ import { DatePipe, DecimalPipe, NgTemplateOutlet, UpperCasePipe } from '@angular
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { SpaceSkyComponent } from './space-sky.component';
 import { ImageDirective } from './image.directive';
 import { gameImageUrl } from './game-image';
 import { AccountSummary, Game, GamesService } from './games.service';
@@ -10,7 +11,7 @@ import { AccountSummary, Game, GamesService } from './games.service';
 @Component({
   selector: 'sg-account-page',
   standalone: true,
-  imports: [RouterLink, UpperCasePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, ImageDirective],
+  imports: [RouterLink, UpperCasePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, ImageDirective, SpaceSkyComponent],
   templateUrl: './account-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })

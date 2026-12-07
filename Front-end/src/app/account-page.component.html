@@ -3,6 +3,10 @@
     <img sgImage src="assets/rocket.gif" width="64" height="64" alt="" decoding="async">
   </span>
 </ng-template>
+<div class="account-scene">
+@if (mode === 'biblioteca' || mode === 'favoritos' || mode === 'carrinho') {
+  <sg-space-sky />
+}
 <section class="account-page"><div class="account-heading"><div><p class="eyebrow dark">SPACEGAMES / {{ mode | uppercase }}</p><h1>{{ title }}</h1><p>{{ description }}</p></div><a routerLink="/" class="secondary-button">Explorar jogos <span>→</span></a></div>
 @if (message()) {<p class="form-notice" role="status">{{ message() }}</p>}
 @if (!authenticated()) {<div class="empty-state compact">@if (mode === 'perfil') {
@@ -15,3 +19,4 @@
 @else if (games().length) {<div class="account-grid">@for (game of games(); track game.id) {<a class="account-card" [routerLink]="['/jogo', game.id]"><img sgImage decoding="async" loading="lazy" width="600" height="800" [src]="imageUrl(game)" [alt]="game.titulo"><div><p>{{ game.categoria_nome || 'Jogo digital' }}</p><h2>{{ game.titulo }}</h2><span>{{ game.gratuito ? 'Grátis' : 'Ver detalhes' }} →</span></div></a>}</div>}
 @else {<div class="empty-state compact"><ng-container [ngTemplateOutlet]="accountRocket" /><h2>Ainda não há jogos aqui</h2><p>Explore o catálogo para começar sua coleção.</p><a routerLink="/" class="primary-button">Explorar catálogo</a></div>}
 </section>
+</div>

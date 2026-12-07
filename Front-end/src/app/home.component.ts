@@ -2,13 +2,14 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Game, GamesService } from './games.service';
+import { SpaceSkyComponent } from './space-sky.component';
 import { ImageDirective } from './image.directive';
 import { gameImageUrl } from './game-image';
 
 @Component({
   selector: 'sg-home',
   standalone: true,
-  imports: [FormsModule, RouterLink, ImageDirective],
+  imports: [FormsModule, RouterLink, ImageDirective, SpaceSkyComponent],
   templateUrl: './home.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
