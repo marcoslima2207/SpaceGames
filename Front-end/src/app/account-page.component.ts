@@ -10,6 +10,12 @@ import { ImageDirective } from './image.directive';
 import { gameImageUrl } from './game-image';
 import { AccountSummary, Game, GamesService } from './games.service';
 
+const ACCOUNT_BACKGROUNDS: Partial<Record<string, string>> = {
+  biblioteca: 'library',
+  favoritos: 'favorites',
+  carrinho: 'cart',
+};
+
 @Component({
   selector: 'sg-account-page',
   standalone: true,
@@ -26,6 +32,7 @@ export class AccountPageComponent implements OnInit {
   readonly accountLoading = signal(false);
   readonly accountError = signal(false);
   readonly mode = this.route.snapshot.data['mode'] as string;
+  readonly backgroundFolder = ACCOUNT_BACKGROUNDS[this.mode];
   readonly games = signal<Game[]>([]);
   readonly account = signal<AccountSummary | undefined>(undefined);
   readonly authenticated = signal(Boolean(localStorage.getItem('spacegames_access')));
