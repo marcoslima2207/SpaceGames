@@ -22,6 +22,11 @@
                 "glob": "**/*",
                 "input": "../Back-end/static/img",
                 "output": "assets"
+              },
+              {
+                "glob": "**/*",
+                "input": "src/assets",
+                "output": "assets"
               }
             ],
             "styles": ["src/styles.css", "src/profile.css"]

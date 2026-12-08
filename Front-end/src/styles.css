@@ -556,3 +556,54 @@ footer { align-items: center; border-top: 1px solid var(--line); color: var(--mu
 @media (max-width: 600px) {
   .player-profile-menu .profile-dropdown { left: 0; right: auto; }
 }
+
+/* Fundos fornecidos para Explorar. */
+.explore-scene {
+  --explore-base: #090e20;
+  --explore-glow: #202951;
+  position: relative;
+  isolation: isolate;
+}
+
+.light-theme .explore-scene {
+  --explore-base: #f8f9ff;
+  --explore-glow: #e9e4f8;
+}
+
+.explore-backdrop {
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(100%, clamp(860px, 78vw, 1120px));
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 83% 34%, var(--explore-glow), transparent 52%), var(--explore-base);
+  mask-image: linear-gradient(#000 74%, transparent 91%);
+}
+
+.explore-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.explore-art-light, .light-theme .explore-art-dark { display: none; }
+.light-theme .explore-art-light { display: block; }
+.explore-scene .orbit-intro { padding-bottom: 32px; }
+.explore-scene .orbit-landing { padding-bottom: 44px; }
+.explore-scene .orbit-mission::before {
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+}
+
+@media (max-width: 720px) {
+  .explore-art {
+    width: 750px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+  .explore-scene .orbit-landing { padding-bottom: 32px; }
+}

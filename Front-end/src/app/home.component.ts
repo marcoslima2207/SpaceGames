@@ -4,14 +4,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Game, GamesService } from './games.service';
 import { PlayerProgressService } from './player-progress.service';
 import { ProfileMenuComponent } from './profile-menu.component';
-import { SpaceSkyComponent } from './space-sky.component';
 import { ImageDirective } from './image.directive';
 import { gameImageUrl } from './game-image';
 
 @Component({
   selector: 'sg-home',
   standalone: true,
-  imports: [FormsModule, RouterLink, ImageDirective, SpaceSkyComponent, ProfileMenuComponent],
+  imports: [FormsModule, RouterLink, ImageDirective, ProfileMenuComponent],
   templateUrl: './home.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
