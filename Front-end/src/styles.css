@@ -592,8 +592,11 @@ footer { align-items: center; border-top: 1px solid var(--line); color: var(--mu
 
 .explore-art-light, .light-theme .explore-art-dark { display: none; }
 .light-theme .explore-art-light { display: block; }
-.explore-scene .orbit-intro { padding-bottom: 32px; }
-.explore-scene .orbit-landing { padding-bottom: 44px; }
+.explore-scene .orbit-intro {
+  min-height: clamp(158px, 17vw, 230px);
+  padding-block: 36px 48px;
+}
+.explore-scene .orbit-landing { padding-bottom: clamp(44px, 8vw, 112px); }
 .explore-scene .orbit-mission::before {
   background: color-mix(in srgb, var(--panel) 92%, transparent);
 }
@@ -605,5 +608,6 @@ footer { align-items: center; border-top: 1px solid var(--line); color: var(--mu
     right: auto;
     transform: translateX(-50%);
   }
-  .explore-scene .orbit-landing { padding-bottom: 32px; }
+  .explore-scene .orbit-intro { padding-block: 28px 38px; }
+  .explore-scene .orbit-landing { padding-bottom: 48px; }
 }
