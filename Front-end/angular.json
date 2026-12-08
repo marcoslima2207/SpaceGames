@@ -29,7 +29,7 @@
                 "output": "assets"
               }
             ],
-            "styles": ["src/styles.css", "src/profile.css"]
+            "styles": ["src/styles.css", "src/profile.css", "src/explore.css"]
           },
           "configurations": {
             "production": {

@@ -1,154 +1,154 @@
 <div class="explore-scene">
   <sg-game-backdrop scene="explore" />
-  <div class="orbit-landing">
-  <header class="orbit-intro">
-    <div>
-      <p>SUA COLEÇÃO COMEÇA AQUI</p>
-      <h1>Seu próximo jogo está aqui.</h1>
-      <span>Explore o catálogo e guarde seus favoritos.</span>
-    </div>
-    <sg-profile-menu class="player-profile-menu">
-      <span class="orbit-player">
-      <span class="orbit-avatar" aria-hidden="true">
-        @if (pilot(); as equipped) { <sg-pilot-portrait [pilot]="equipped" /> }
-        @else if (avatarUrl(); as avatar) { <img [src]="avatar" alt=""> }
-        @else { {{ username().charAt(0).toUpperCase() }} }
-      </span>
-      <span class="orbit-player-details">
-        @if (progress(); as current) {
-          <strong>{{ username() }} · Nível {{ current.level }}</strong>
-          <span>{{ current.xp }} XP</span>
-          <span class="orbit-xp" role="progressbar" aria-label="Progresso para o próximo nível"
-            [attr.aria-valuemax]="current.xp_per_level" [attr.aria-valuenow]="current.xp_in_level">
-            <i [style.width.%]="100 * current.xp_in_level / current.xp_per_level"></i>
+  <div class="explore-catalog" id="catalogo">
+    <header class="explore-intro">
+      <div>
+        <p class="explore-crumb">SpaceGames / Explorar</p>
+        <h1>Explore o universo de jogos</h1>
+        @if (games().length) { <p class="explore-subtitle">Descubra os {{ games().length }} jogos do catálogo e encontre sua próxima aventura.</p> }
+      </div>
+      <div class="explore-player-wrap">
+        <sg-profile-menu class="player-profile-menu">
+          <span class="explore-player">
+            <span class="orbit-avatar" aria-hidden="true">
+              @if (pilot(); as equipped) { <sg-pilot-portrait [pilot]="equipped" /> }
+              @else if (avatarUrl(); as avatar) { <img [src]="avatar" alt=""> }
+              @else { {{ username().charAt(0).toUpperCase() }} }
+            </span>
+            <span><strong>{{ username() }}</strong>
+              @if (progress(); as current) { <small>Nível {{ current.level }} · {{ current.xp }} XP</small> }
+            </span>
           </span>
-        } @else {
-          <strong>{{ username() }}</strong>
-        }
-      </span>
-      </span>
-    </sg-profile-menu>
-  </header>
-  @if (loading()) {
-    <section class="loading-state" role="status">
-      <div class="loading-rocket"><img sgImage width="64" height="64" src="assets/rocket.gif" alt=""></div>
-      <p>Carregando o catálogo…</p>
-    </section>
-  } @else if (error()) {
-    <section class="empty-state"><h2>Não foi possível abrir o catálogo</h2><p>Tente acessar novamente em alguns instantes.</p></section>
-  } @else {
-    <div class="orbit-panels">
-      @if (spotlight(); as game) {
-        <article class="orbit-panel orbit-feature">
-          <img sgImage [src]="imageUrl(game)" alt="" fetchpriority="high">
-          <div class="orbit-copy">
-            <small>EXPLORE UM CLÁSSICO</small>
-            <h2>{{ game.titulo }}</h2>
-            <a class="orbit-button" [routerLink]="['/jogo', game.id]">Ver jogo <span aria-hidden="true">↗</span></a>
-          </div>
-        </article>
-      }
-      <section class="orbit-panel orbit-mission">
-        <small>MISSÃO DIÁRIA</small>
-        <h2>Descubra uma nova aventura.</h2>
-        @if (progress(); as current) {
-          @if (current.mission_complete) {
-            <p role="status">Missão concluída. Você ganhou {{ current.mission_xp }} XP hoje.</p>
-          } @else {
-            <p>Resgate {{ current.mission_xp }} XP pela sua visita de hoje.</p>
-            <button class="orbit-button" type="button" [disabled]="claimingMission()" (click)="claimMission()">
-              {{ claimingMission() ? 'Resgatando…' : 'Resgatar XP' }}
-            </button>
-          }
-        } @else {
-          <p>Entre na sua conta para ganhar XP pela visita diária.</p>
-        }
-        <a class="orbit-button" [routerLink]="[]" fragment="catalogo" queryParamsHandling="preserve">
-          Explorar jogos <span aria-hidden="true">→</span>
-        </a>
-        @if (missionError()) { <p role="alert">{{ missionError() }}</p> }
+        </sg-profile-menu>
+      </div>
+    </header>
+
+    @if (loading()) {
+      <section class="loading-state" role="status">
+        <div class="loading-rocket"><img sgImage width="64" height="64" src="assets/rocket.gif" alt=""></div>
+        <p>Carregando o catálogo…</p>
       </section>
-    </div>
-    @if (sessionGames().length) {
-      <section class="orbit-shelf">
-        <header><h2>Para sua próxima sessão</h2><a routerLink="/favoritos">Meus favoritos →</a></header>
-        <div class="orbit-cards">
-          @for (game of sessionGames(); track game.id) {
-            <article class="orbit-card">
-              <a class="orbit-card-link" [routerLink]="['/jogo', game.id]">
-                <img sgImage [src]="imageUrl(game)" alt="" decoding="async">
-                <div class="orbit-card-copy">
-                  <small>{{ game.categoria_nome || 'Jogo digital' }}</small>
-                  <h3>{{ game.titulo }}</h3>
-                  <div class="orbit-card-meta">
-                    <span>{{ formatPrice(game) }}</span>
-                    <span><b aria-hidden="true">★</b> {{ game.avaliacao || '—' }}</span>
-                  </div>
-                </div>
+    } @else if (error()) {
+      <section class="empty-state"><h2>Não foi possível abrir o catálogo</h2><p>Tente acessar novamente em alguns instantes.</p></section>
+    } @else {
+      <div class="explore-toolbar">
+        <div class="explore-filters" role="group" aria-label="Filtrar por categoria">
+          <button type="button" [attr.aria-pressed]="category() === 'all'" (click)="selectCategory('all')">Todos ({{ games().length }})</button>
+          @for (item of categories(); track item.id) {
+            <button type="button" [attr.aria-pressed]="category() === item.id" (click)="selectCategory(item.id)">{{ item.name }}</button>
+          }
+        </div>
+        <div class="explore-sort">
+          <button type="button" [attr.aria-pressed]="freeOnly()" (click)="freeOnly.set(!freeOnly()); page.set(1)">Gratuitos</button>
+          <label><span>Ordenar</span><select aria-label="Ordenar jogos" [ngModel]="order()" (ngModelChange)="order.set($event); page.set(1)">
+            <option value="featured">Em destaque</option><option value="rating">Melhor avaliados</option><option value="title">Título (A–Z)</option>
+          </select></label>
+        </div>
+      </div>
+
+      @if (featuredGame(); as game) {
+        <section class="explore-hero" aria-label="Jogos em destaque" aria-roledescription="carrossel"
+          (pointerenter)="pointerOnFeatured.set(true)" (pointerleave)="pointerOnFeatured.set(false)"
+          (focusin)="focusOnFeatured.set(true)" (focusout)="leaveFeaturedFocus($event)">
+          <div class="explore-hero-art" aria-hidden="true">
+            @for (slide of [game]; track slide.id) {
+              <div class="explore-hero-visual">
+                <img sgImage class="explore-cover-bleed" [src]="imageUrl(slide)" alt="">
+                <img sgImage class="explore-cover-primary" [src]="imageUrl(slide)" alt="">
+              </div>
+            }
+          </div>
+          <div class="explore-hero-copy">
+            <span class="explore-kicker">✦ Em destaque</span>
+            <h2 id="explore-featured">{{ game.titulo }}</h2>
+            <p class="explore-meta">{{ game.categoria_nome || 'Jogo digital' }} <span>·</span> <b>★</b> {{ game.avaliacao || '—' }} <span>·</span> {{ formatPrice(game) }}</p>
+            <p class="explore-description">{{ game.descricao }}</p>
+            <div class="explore-actions">
+              <a class="explore-action" [routerLink]="['/jogo', game.id]">Ver jogo <span aria-hidden="true">↗</span></a>
+              <ng-container [ngTemplateOutlet]="favorite" [ngTemplateOutletContext]="{ $implicit: game }" />
+            </div>
+            @if (featuredGames().length > 1) {
+              <nav class="explore-hero-nav" aria-label="Navegar pelos destaques"
+                (keydown.arrowleft)="$event.preventDefault(); stepFeatured(-1)"
+                (keydown.arrowright)="$event.preventDefault(); stepFeatured(1)">
+                <button class="explore-hero-arrow" type="button" aria-label="Destaque anterior" (click)="stepFeatured(-1)">
+                  <span aria-hidden="true">‹</span>
+                </button>
+                @for (slide of featuredGames(); track slide.id; let index = $index) {
+                  <button class="explore-hero-dot" type="button" [attr.aria-label]="'Mostrar ' + slide.titulo"
+                    [attr.aria-current]="featuredIndex() === index ? 'true' : null"
+                    (click)="featuredIndex.set(index)">
+                    <span aria-hidden="true"></span>
+                  </button>
+                }
+                <button class="explore-hero-arrow" type="button" aria-label="Próximo destaque" (click)="stepFeatured(1)">
+                  <span aria-hidden="true">›</span>
+                </button>
+                <button class="explore-hero-autoplay" type="button"
+                  [attr.aria-label]="autoplayFeatured() ? 'Pausar reprodução automática' : 'Ativar reprodução automática'"
+                  (click)="autoplayFeatured.set(!autoplayFeatured())">
+                  <span aria-hidden="true">{{ autoplayFeatured() ? 'Ⅱ' : '▶' }}</span>
+                </button>
+              </nav>
+              <span class="explore-hero-announcement" [attr.aria-live]="autoplayFeatured() && !focusOnFeatured() ? 'off' : 'polite'">
+                Destaque {{ featuredIndex() + 1 }} de {{ featuredGames().length }}. {{ game.titulo }}.
+              </span>
+            }
+          </div>
+        </section>
+      }
+
+      @if (favoriteMessage()) { <p role="status">{{ favoriteMessage() }}</p> }
+      @if (pageGames().length) {
+        <div class="explore-grid" aria-label="Jogos no catálogo">
+          @for (game of pageGames(); track game.id) {
+            <article class="explore-card">
+              <a class="explore-image-link" [routerLink]="['/jogo', game.id]" [attr.aria-label]="game.titulo">
+                <img sgImage class="explore-cover-primary" [src]="imageUrl(game)" alt="" decoding="async">
               </a>
-              <button type="button" class="orbit-heart" [attr.aria-pressed]="favoriteIds().includes(game.id)"
-                [disabled]="pendingFavorites().includes(game.id)" [attr.aria-label]="'Favorito: ' + game.titulo"
-                (click)="toggleFavorite(game)"><span aria-hidden="true">{{ favoriteIds().includes(game.id) ? '♥' : '♡' }}</span></button>
+              <ng-container [ngTemplateOutlet]="favorite" [ngTemplateOutletContext]="{ $implicit: game }" />
+              <div class="explore-card-info">
+                <div><h3>{{ game.titulo }}</h3>
+                  <p class="explore-meta">{{ game.categoria_nome || 'Jogo digital' }} <span>·</span> <b>★</b> {{ game.avaliacao || '—' }} <span>·</span> {{ formatPrice(game) }}</p>
+                </div>
+                <a class="explore-action" [routerLink]="['/jogo', game.id]" [attr.aria-label]="'Ver jogo ' + game.titulo">Ver jogo <span aria-hidden="true">↗</span></a>
+              </div>
             </article>
           }
         </div>
-        @if (favoriteMessage()) { <p role="status">{{ favoriteMessage() }}</p> }
-      </section>
-    }
-  }
-</div>
-@if (!loading() && !error()) {
-  <section class="catalogue" id="catalogo" aria-labelledby="catalogue-title">
-    <div class="catalogue-heading">
-      <h2 id="catalogue-title">Catálogo de jogos</h2>
-      <label class="search-wrap">
-        <span class="search-icon" aria-hidden="true"></span>
-        <input [ngModel]="query()" (ngModelChange)="query.set($event)" type="search"
-          placeholder="Buscar no catálogo" aria-label="Buscar no catálogo">
-      </label>
-    </div>
-    <div class="catalogue-controls">
-      <div class="filters" role="group" aria-label="Filtrar por categoria">
-        <button type="button" [attr.aria-pressed]="category() === 'all'" (click)="selectCategory('all')">Todos</button>
-        @for (item of categories(); track item.id) {
-          <button type="button" [attr.aria-pressed]="category() === item.id" (click)="selectCategory(item.id)">{{ item.name }}</button>
-        }
-      </div>
-      <button type="button" class="catalogue-free" [attr.aria-pressed]="freeOnly()" (click)="freeOnly.set(!freeOnly())">Só gratuitos</button>
-    </div>
-    <div class="catalogue-results">
-      <span role="status">{{ filteredGames().length }} {{ filteredGames().length === 1 ? 'jogo' : 'jogos' }}</span>
-      @if (query() || category() !== 'all' || freeOnly()) {
-        <button type="button" (click)="clearFilters()">Limpar filtros</button>
+        <div class="explore-pagination">
+          @if (pages().length > 1) {
+            <nav aria-label="Páginas do catálogo">
+              <button type="button" aria-label="Página anterior" [disabled]="page() === 1" (click)="page.set(page() - 1)">‹</button>
+              @for (item of pages(); track item) {
+                <button type="button" [attr.aria-current]="item === page() ? 'page' : null" (click)="page.set(item)">{{ item }}</button>
+              }
+              <button type="button" aria-label="Próxima página" [disabled]="page() === pages().length" (click)="page.set(page() + 1)">›</button>
+            </nav>
+          }
+          <small role="status">Exibindo {{ pageGames().length }} de {{ filteredGames().length }} jogos</small>
+        </div>
+      } @else {
+        <section class="empty-state compact"><h2>Nenhum jogo encontrado</h2><button type="button" class="explore-action" (click)="clearFilters()">Limpar filtros</button></section>
       }
-    </div>
-    @if (filteredGames().length) {
-      <div class="game-grid">
-        @for (game of filteredGames(); track game.id) {
-          <a class="game-card" [routerLink]="['/jogo', game.id]">
-            <div class="card-image">
-              <img sgImage decoding="async" loading="lazy" width="600" height="800" [src]="imageUrl(game)" alt="">
-            </div>
-            <div class="card-body">
-              <p class="card-category">{{ game.categoria_nome || 'Jogo digital' }}</p>
-              <h3>{{ game.titulo }}</h3>
-              <div class="card-meta">
-                <span class="price" [class.free]="game.gratuito">{{ formatPrice(game) }}</span>
-                <span class="rating">★ {{ game.avaliacao || '—' }}</span>
-              </div>
-            </div>
-          </a>
+      <aside class="explore-mission" aria-label="Missão diária">
+        @if (progress(); as current) {
+          <span role="status">{{ current.mission_complete ? 'Missão diária concluída' : 'Missão diária · +' + current.mission_xp + ' XP' }}</span>
+          @if (!current.mission_complete) { <button type="button" class="explore-action" [disabled]="claimingMission()" (click)="claimMission()">Resgatar XP</button> }
+        } @else {
+          <a routerLink="/login">Entre para resgatar XP diário</a>
         }
-      </div>
-    } @else {
-      <div class="empty-state compact"><h3>Nenhum jogo encontrado</h3><p>Experimente outro termo ou categoria.</p></div>
+        @if (missionError()) { <span role="alert">{{ missionError() }}</span> }
+      </aside>
     }
-  </section>
-  @if (freeGames().length) {
-    <section class="free-banner" id="gratuitos">
-      <h2>Jogos gratuitos</h2>
-      <a class="orbit-button" [routerLink]="[]" fragment="catalogo" (click)="showFreeGames()">Ver gratuitos <span aria-hidden="true">→</span></a>
-    </section>
-  }
-}
+  </div>
+
 </div>
+
+<ng-template #favorite let-game>
+  <button type="button" class="explore-favorite" [attr.aria-label]="'Favorito: ' + game.titulo"
+    [attr.aria-pressed]="favoriteIds().includes(game.id)" [disabled]="pendingFavorites().includes(game.id)"
+    (click)="toggleFavorite(game)">
+    <span aria-hidden="true">{{ favoriteIds().includes(game.id) ? '♥' : '♡' }}</span>
+  </button>
+</ng-template>
