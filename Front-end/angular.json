@@ -27,11 +27,6 @@
                 "glob": "**/*",
                 "input": "src/assets",
                 "output": "assets"
-              },
-              {
-                "glob": "{images_halo1.jfif,images_halo_2.jfif,foto_capa_sonic.png,images_8.jpg,images_9.jpg,rayman-legends.jpg,balatro.jpg,dead-cells.jpg,images_3.jpg,images_6.jpg,final-fantasy-v.jpg,undertale.png,resident-evil-2.jpg,dark-souls.jpg,outlast.jpg,crazy-taxi.jpg}",
-                "input": "../Back-end/media/jogos",
-                "output": "assets/backdrop-covers"
               }
             ],
             "styles": ["src/styles.css", "src/profile.css"]

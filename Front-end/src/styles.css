@@ -625,30 +625,51 @@ footer { align-items: center; border-top: 1px solid var(--line); color: var(--mu
 .game-backdrop .orbit-sky { background: none; mask-image: none; z-index: 0; }
 .game-backdrop .orbit-cloud { display: none; }
 
+.game-backdrop-rail {
+  position: absolute;
+  inset-block: 32% 12%;
+  width: clamp(100px, 22vw, 350px);
+}
+
+.game-backdrop-rail-left { left: 0; }
+.game-backdrop-rail-right { right: 0; }
+
 .game-backdrop-cover {
   --cover-border: #b483f7;
+  --cover-offset: 19%;
+  --cover-angle: -11deg;
   position: absolute;
-  top: 27%;
-  left: clamp(12px, 4vw, 76px);
-  width: clamp(46px, 7.2vw, 116px);
+  top: 0;
+  left: var(--cover-offset);
+  width: auto;
   height: auto;
+  max-width: clamp(43px, 8.5vw, 136px);
+  max-height: clamp(62px, 11vw, 176px);
   border: 2px solid var(--cover-border);
   border-radius: 8px;
   box-shadow: 0 0 18px color-mix(in srgb, var(--cover-border) 60%, transparent);
-  transform: rotate(-12deg);
+  transform: rotate(var(--cover-angle));
 }
-.game-backdrop-cover:nth-of-type(2n) {
-  left: auto;
-  right: clamp(12px, 4vw, 76px);
+
+.game-backdrop-cover:nth-child(even) {
+  --cover-offset: 57%;
+  --cover-angle: 8deg;
   --cover-border: #70d2f2;
-  transform: rotate(12deg);
 }
-.game-backdrop-cover:nth-of-type(n+5) { top: 46%; }
-.game-backdrop-cover:nth-of-type(5) { left: clamp(5px, 2vw, 36px); transform: rotate(9deg); }
-.game-backdrop-cover:nth-of-type(6) { right: clamp(5px, 2vw, 36px); transform: rotate(-9deg); }
-.game-backdrop-cover:nth-of-type(n+7) { top: 64%; }
+
+.game-backdrop-cover:nth-child(2) { top: 18%; }
+.game-backdrop-cover:nth-child(3) { top: 39%; --cover-offset: 5%; }
+.game-backdrop-cover:nth-child(4) { top: 61%; }
+.game-backdrop-cover:nth-child(5) { top: 83%; --cover-offset: 28%; }
+
+.game-backdrop-rail-right .game-backdrop-cover {
+  left: auto;
+  right: var(--cover-offset);
+}
+.game-backdrop-rail-right .game-backdrop-cover:nth-child(odd) { --cover-angle: 10deg; }
+.game-backdrop-rail-right .game-backdrop-cover:nth-child(even) { --cover-angle: -9deg; }
 
 @media (max-width: 720px) {
   .game-backdrop-cover { opacity: .3; }
-  .game-backdrop-cover:nth-of-type(n+7) { display: none; }
+  .game-backdrop-cover:nth-child(n+4) { display: none; }
 }
