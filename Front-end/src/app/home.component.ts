@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Game, GamesService } from './games.service';
 import { PlayerProgressService } from './player-progress.service';
+import { GameBackdropComponent } from './game-backdrop.component';
 import { ProfileMenuComponent } from './profile-menu.component';
 import { ImageDirective } from './image.directive';
 import { gameImageUrl } from './game-image';
@@ -10,7 +11,7 @@ import { gameImageUrl } from './game-image';
 @Component({
   selector: 'sg-home',
   standalone: true,
-  imports: [FormsModule, RouterLink, ImageDirective, ProfileMenuComponent],
+  imports: [FormsModule, RouterLink, ImageDirective, ProfileMenuComponent, GameBackdropComponent],
   templateUrl: './home.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })

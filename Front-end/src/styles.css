@@ -570,7 +570,8 @@ footer { align-items: center; border-top: 1px solid var(--line); color: var(--mu
   --explore-glow: #e9e4f8;
 }
 
-.explore-backdrop {
+.game-backdrop {
+  display: block;
   position: absolute;
   inset: 0 0 auto;
   height: min(100%, clamp(860px, 78vw, 1120px));
@@ -581,7 +582,7 @@ footer { align-items: center; border-top: 1px solid var(--line); color: var(--mu
   mask-image: linear-gradient(#000 74%, transparent 91%);
 }
 
-.explore-art {
+.game-backdrop-sky {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -590,8 +591,8 @@ footer { align-items: center; border-top: 1px solid var(--line); color: var(--mu
   object-position: center top;
 }
 
-.explore-art-light, .light-theme .explore-art-dark { display: none; }
-.light-theme .explore-art-light { display: block; }
+.game-backdrop-light, .light-theme .game-backdrop-dark { display: none; }
+.light-theme .game-backdrop-light { display: block; }
 .explore-scene .orbit-intro {
   min-height: clamp(158px, 17vw, 230px);
   padding-block: 36px 48px;
@@ -602,7 +603,7 @@ footer { align-items: center; border-top: 1px solid var(--line); color: var(--mu
 }
 
 @media (max-width: 720px) {
-  .explore-art {
+  .game-backdrop-sky {
     width: 750px;
     left: 50%;
     right: auto;
@@ -619,4 +620,35 @@ footer { align-items: center; border-top: 1px solid var(--line); color: var(--mu
   mask-image: linear-gradient(#000 83%, transparent);
 }
 
-.account-art-backdrop .explore-art { object-position: center 42%; }
+.account-art-backdrop .game-backdrop-sky { object-position: center 42%; }
+
+.game-backdrop .orbit-sky { background: none; mask-image: none; z-index: 0; }
+.game-backdrop .orbit-cloud { display: none; }
+
+.game-backdrop-cover {
+  --cover-border: #b483f7;
+  position: absolute;
+  top: 27%;
+  left: clamp(12px, 4vw, 76px);
+  width: clamp(46px, 7.2vw, 116px);
+  height: auto;
+  border: 2px solid var(--cover-border);
+  border-radius: 8px;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--cover-border) 60%, transparent);
+  transform: rotate(-12deg);
+}
+.game-backdrop-cover:nth-of-type(2n) {
+  left: auto;
+  right: clamp(12px, 4vw, 76px);
+  --cover-border: #70d2f2;
+  transform: rotate(12deg);
+}
+.game-backdrop-cover:nth-of-type(n+5) { top: 46%; }
+.game-backdrop-cover:nth-of-type(5) { left: clamp(5px, 2vw, 36px); transform: rotate(9deg); }
+.game-backdrop-cover:nth-of-type(6) { right: clamp(5px, 2vw, 36px); transform: rotate(-9deg); }
+.game-backdrop-cover:nth-of-type(n+7) { top: 64%; }
+
+@media (max-width: 720px) {
+  .game-backdrop-cover { opacity: .3; }
+  .game-backdrop-cover:nth-of-type(n+7) { display: none; }
+}

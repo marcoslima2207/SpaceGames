@@ -5,12 +5,13 @@ import { FormsModule } from '@angular/forms';
 import { finalize, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PlayerProgressService } from './player-progress.service';
+import { GameBackdropComponent, GameBackdropScene } from './game-backdrop.component';
 import { SpaceSkyComponent } from './space-sky.component';
 import { ImageDirective } from './image.directive';
 import { gameImageUrl } from './game-image';
 import { AccountSummary, Game, GamesService } from './games.service';
 
-const ACCOUNT_BACKGROUNDS: Partial<Record<string, string>> = {
+const ACCOUNT_BACKGROUNDS: Partial<Record<string, GameBackdropScene>> = {
   biblioteca: 'library',
   favoritos: 'favorites',
   carrinho: 'cart',
@@ -19,7 +20,7 @@ const ACCOUNT_BACKGROUNDS: Partial<Record<string, string>> = {
 @Component({
   selector: 'sg-account-page',
   standalone: true,
-  imports: [RouterLink, UpperCasePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, ImageDirective, SpaceSkyComponent],
+  imports: [RouterLink, UpperCasePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, ImageDirective, SpaceSkyComponent, GameBackdropComponent],
   templateUrl: './account-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -32,7 +33,7 @@ export class AccountPageComponent implements OnInit {
   readonly accountLoading = signal(false);
   readonly accountError = signal(false);
   readonly mode = this.route.snapshot.data['mode'] as string;
-  readonly backgroundFolder = ACCOUNT_BACKGROUNDS[this.mode];
+  readonly backgroundScene = ACCOUNT_BACKGROUNDS[this.mode];
   readonly games = signal<Game[]>([]);
   readonly account = signal<AccountSummary | undefined>(undefined);
   readonly authenticated = signal(Boolean(localStorage.getItem('spacegames_access')));
