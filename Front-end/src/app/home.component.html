@@ -10,14 +10,21 @@
     <sg-profile-menu class="player-profile-menu">
       <span class="orbit-player">
       <span class="orbit-avatar" aria-hidden="true">
-        @if (avatarUrl(); as avatar) { <img [src]="avatar" alt=""> }
+        @if (pilot(); as equipped) { <sg-pilot-portrait [pilot]="equipped" /> }
+        @else if (avatarUrl(); as avatar) { <img [src]="avatar" alt=""> }
         @else { {{ username().charAt(0).toUpperCase() }} }
       </span>
       <span class="orbit-player-details">
-        <strong>{{ username() }} · Nível {{ progress.level() }}</strong>
-        <span>{{ progress.xp() }} XP</span>
-        <span class="orbit-xp" role="progressbar" aria-label="Progresso para o próximo nível"
-          [attr.aria-valuenow]="progress.levelProgress()"><i [style.width.%]="progress.levelProgress()"></i></span>
+        @if (progress(); as current) {
+          <strong>{{ username() }} · Nível {{ current.level }}</strong>
+          <span>{{ current.xp }} XP</span>
+          <span class="orbit-xp" role="progressbar" aria-label="Progresso para o próximo nível"
+            [attr.aria-valuemax]="current.xp_per_level" [attr.aria-valuenow]="current.xp_in_level">
+            <i [style.width.%]="100 * current.xp_in_level / current.xp_per_level"></i>
+          </span>
+        } @else {
+          <strong>{{ username() }}</strong>
+        }
       </span>
       </span>
     </sg-profile-menu>
@@ -44,9 +51,22 @@
       <section class="orbit-panel orbit-mission">
         <small>MISSÃO DIÁRIA</small>
         <h2>Descubra uma nova aventura.</h2>
-        <p>{{ progress.missionComplete() ? 'Missão concluída. Você ganhou 120 XP.' : 'Explore o catálogo e encontre um jogo para sua coleção.' }}</p>
-        <a class="orbit-button" [routerLink]="[]" fragment="catalogo" queryParamsHandling="preserve"
-          (click)="progress.completeMission()">Explorar jogos <span aria-hidden="true">→</span></a>
+        @if (progress(); as current) {
+          @if (current.mission_complete) {
+            <p role="status">Missão concluída. Você ganhou {{ current.mission_xp }} XP hoje.</p>
+          } @else {
+            <p>Resgate {{ current.mission_xp }} XP pela sua visita de hoje.</p>
+            <button class="orbit-button" type="button" [disabled]="claimingMission()" (click)="claimMission()">
+              {{ claimingMission() ? 'Resgatando…' : 'Resgatar XP' }}
+            </button>
+          }
+        } @else {
+          <p>Entre na sua conta para ganhar XP pela visita diária.</p>
+        }
+        <a class="orbit-button" [routerLink]="[]" fragment="catalogo" queryParamsHandling="preserve">
+          Explorar jogos <span aria-hidden="true">→</span>
+        </a>
+        @if (missionError()) { <p role="alert">{{ missionError() }}</p> }
       </section>
     </div>
     @if (sessionGames().length) {

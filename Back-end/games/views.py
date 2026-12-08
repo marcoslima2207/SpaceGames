@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from .models import Jogo, Categoria, Favorito, Carrinho, Biblioteca, Cliente
 from .forms import CadastroForm, PerfilForm
 from django.core.exceptions import ValidationError
-from .services import checkout_demo, download_game
+from .services import acquire_game, checkout_demo, download_game, toggle_favorite
 
 from rest_framework import viewsets
 from .models import Jogo
@@ -177,13 +177,9 @@ def favoritos_view(request):
 def toggle_favorito(request, jogo_id):
     """Adiciona ou remove um jogo dos favoritos (via AJAX ou redirect)"""
     jogo = get_object_or_404(Jogo, id=jogo_id)
-    favorito, criado = Favorito.objects.get_or_create(
-        usuario=request.user, jogo=jogo
-    )
+    criado = toggle_favorite(request.user, jogo)
 
     if not criado:
-        # Já era favorito — remove
-        favorito.delete()
         acao = 'removido'
         mensagem = f'"{jogo.titulo}" removido dos favoritos.'
     else:
@@ -294,11 +290,7 @@ def adicionar_gratuito(request, jogo_id):
     """Adiciona jogo gratuito direto à biblioteca"""
     jogo = get_object_or_404(Jogo, id=jogo_id, gratuito=True)
 
-    _, criado = Biblioteca.objects.get_or_create(
-        usuario=request.user,
-        jogo=jogo,
-        defaults={'preco_pago': 0.00}
-    )
+    criado = acquire_game(request.user, jogo)
 
     if criado:
         messages.success(request, f'"{jogo.titulo}" adicionado à sua biblioteca gratuitamente! 🎮')

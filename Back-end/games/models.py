@@ -325,3 +325,17 @@ class Perfil(models.Model):
 class AccountAvatar(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     image = models.BinaryField()
+
+    pilot = models.SlugField(max_length=32, blank=True)
+
+
+class ExperienceAward(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    action = models.CharField(max_length=12)
+    reference = models.CharField(max_length=32)
+    points = models.PositiveSmallIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "action", "reference"], name="unique_experience_award"),
+        ]

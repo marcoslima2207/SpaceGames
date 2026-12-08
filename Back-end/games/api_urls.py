@@ -1,7 +1,7 @@
 from rest_framework.routers import DefaultRouter
 from django.urls import path
 from .api_views import (
-	JogoViewSet, ClienteViewSet, VendaViewSet, register_api, account_summary,
+	JogoViewSet, ClienteViewSet, VendaViewSet, register_api, account_summary, claim_mission_api,
 	toggle_favorite_api, add_cart_api, remove_cart_api, add_free_game_api,
 	checkout_api,
 	reviews_api,
@@ -18,6 +18,7 @@ urlpatterns = router.urls
 urlpatterns += [
 	path('auth/register/', register_api, name='api_register'),
 	path('auth/me/', account_summary, name='account_summary'),
+    path('auth/mission/', claim_mission_api, name='claim_mission_api'),
 	path('jogos/<int:jogo_id>/favorito/', toggle_favorite_api, name='toggle_favorite_api'),
 	path('jogos/<int:jogo_id>/carrinho/', add_cart_api, name='add_cart_api'),
 	path('carrinho/<int:item_id>/', remove_cart_api, name='remove_cart_api'),

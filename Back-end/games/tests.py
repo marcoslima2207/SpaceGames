@@ -1,4 +1,5 @@
 from base64 import b64decode
+from datetime import date
 from io import BytesIO
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -12,6 +13,7 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from .models import Biblioteca, Carrinho, Jogo
+from .progression import award_xp
 from .services import checkout_demo
 
 
@@ -263,3 +265,63 @@ class AccountProfileTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.user.refresh_from_db()
         self.assertEqual(self.user.first_name, '')
+
+
+class AccountProgressTests(TestCase):
+    def setUp(self):
+        self.player = User.objects.create_user('xp-player')
+        self.other = User.objects.create_user('other-xp-player')
+        self.game = Jogo.objects.create(titulo='Jogo de teste', gratuito=True)
+        self.client = APIClient()
+        self.client.force_authenticate(self.player)
+        self.profile_url = '/api/auth/me/'
+        self.mission_url = '/api/auth/mission/'
+        self.game_url = f'/api/jogos/{self.game.pk}/'
+
+    def test_activities_award_once_per_game_and_per_mission_day(self):
+        mission = self.client.post(self.mission_url).data
+        self.assertEqual(mission['xp'], 120)
+        self.assertTrue(mission['mission_complete'])
+        self.assertEqual(self.client.post(self.mission_url).data['xp'], 120)
+        with patch('games.progression.timezone.localdate', return_value=date(2040, 1, 2)):
+            self.assertEqual(self.client.post(self.mission_url).data['xp'], 240)
+
+        for _ in range(3):
+            self.assertEqual(self.client.post(self.game_url + 'favorito/').status_code, 200)
+        for _ in range(2):
+            self.assertEqual(self.client.post(self.game_url + 'gratuito/').status_code, 200)
+        for rating in (4, 5):
+            self.assertEqual(self.client.post(self.game_url + 'avaliacoes/', {'nota': rating}, format='json').status_code, 201)
+        progress = self.client.get(self.profile_url).data['progress']
+        self.assertEqual((progress['xp'], progress['level'], progress['xp_in_level']), (490, 2, 240))
+
+    def test_equips_only_unlocked_avatars_and_keeps_uploaded_photo(self):
+        locked = self.client.patch(self.profile_url, {'pilot_id': 'velocista', 'first_name': 'Ignored'}, format='json')
+        self.assertEqual(locked.status_code, 400)
+        self.assertEqual(self.client.get(self.profile_url).data['user']['first_name'], '')
+        self.assertIsNone(self.client.get(self.profile_url).data['user']['pilot'])
+        buffer = BytesIO()
+        Image.new('RGB', (32, 32), 'purple').save(buffer, format='PNG')
+        upload = SimpleUploadedFile('photo.png', buffer.getvalue(), content_type='image/png')
+        photo = self.client.patch(self.profile_url, {'avatar': upload}, format='multipart').data['user']['avatar_url']
+        for action, ref in (('library', 1), ('library', 2), ('library', 3), ('review', 1)):
+            award_xp(self.player, action, ref)
+        equipped = self.client.patch(self.profile_url, {'pilot_id': 'velocista'}, format='json')
+        self.assertEqual(equipped.status_code, 200)
+        self.assertEqual(equipped.data['user']['pilot']['id'], 'velocista')
+        self.assertIsNone(equipped.data['user']['avatar_url'])
+        self.assertEqual(len(equipped.data['pilots']), 24)
+
+        self.client.force_authenticate(self.other)
+        other = self.client.get(self.profile_url).data
+        self.assertEqual(other['progress']['xp'], 0)
+        self.assertIsNone(other['user']['pilot'])
+        self.client.force_authenticate(self.player)
+        self.assertEqual(self.client.get(self.profile_url).data['user']['pilot']['id'], 'velocista')
+        removed = self.client.patch(self.profile_url, {'remove_avatar': True}, format='json')
+        self.assertIsNone(removed.data['user']['pilot'])
+        self.assertEqual(removed.data['user']['avatar_url'], photo)
+
+    def test_visitor_cannot_claim_mission(self):
+        self.client.force_authenticate(user=None)
+        self.assertEqual(self.client.post(self.mission_url).status_code, 401)

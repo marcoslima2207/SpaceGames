@@ -4,12 +4,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { finalize, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { PlayerProgressService } from './player-progress.service';
+import { PilotPortraitComponent } from './pilot-portrait.component';
 import { GameBackdropComponent, GameBackdropScene } from './game-backdrop.component';
 import { SpaceSkyComponent } from './space-sky.component';
 import { ImageDirective } from './image.directive';
 import { gameImageUrl } from './game-image';
-import { AccountSummary, Game, GamesService } from './games.service';
+import { AccountSummary, Game, GamesService, Pilot } from './games.service';
 
 const ACCOUNT_BACKGROUNDS: Partial<Record<string, GameBackdropScene>> = {
   biblioteca: 'library',
@@ -20,7 +20,7 @@ const ACCOUNT_BACKGROUNDS: Partial<Record<string, GameBackdropScene>> = {
 @Component({
   selector: 'sg-account-page',
   standalone: true,
-  imports: [RouterLink, UpperCasePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, ImageDirective, SpaceSkyComponent, GameBackdropComponent],
+  imports: [RouterLink, UpperCasePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, ImageDirective, SpaceSkyComponent, GameBackdropComponent, PilotPortraitComponent],
   templateUrl: './account-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -29,7 +29,6 @@ export class AccountPageComponent implements OnInit {
   private readonly gamesService = inject(GamesService);
   private readonly destroyRef = inject(DestroyRef);
   private accountRequest?: Subscription;
-  readonly progress = inject(PlayerProgressService);
   readonly accountLoading = signal(false);
   readonly accountError = signal(false);
   readonly mode = this.route.snapshot.data['mode'] as string;
@@ -42,6 +41,9 @@ export class AccountPageComponent implements OnInit {
   readonly editingProfile = signal(false);
   readonly savingProfile = signal(false);
   readonly profileError = signal('');
+  readonly equippingPilot = signal<string | null>(null);
+  readonly pilotMessage = signal('');
+  readonly pilotError = signal('');
   readonly selectedAvatar = signal<File | null>(null);
   readonly removeAvatar = signal(false);
   profileName = '';
@@ -79,7 +81,8 @@ export class AccountPageComponent implements OnInit {
 
   clearAvatar(): void {
     this.selectedAvatar.set(null);
-    this.removeAvatar.set(Boolean(this.account()?.user.avatar_url));
+    const user = this.account()?.user;
+    this.removeAvatar.set(Boolean(user?.avatar_url || user?.pilot));
     this.profileError.set('');
   }
 
@@ -101,6 +104,25 @@ export class AccountPageComponent implements OnInit {
         this.profileError.set(errors?.avatar?.[0] || errors?.first_name?.[0] || errors?.detail
           || 'Não foi possível salvar o perfil. Tente novamente.');
       }
+    });
+  }
+
+  equipPilot(pilot: Pilot): void {
+    const profile = this.account();
+    if (!profile?.progress || profile.progress.level < pilot.level || profile.user.pilot?.id === pilot.id
+      || this.equippingPilot() || this.editingProfile()) return;
+    this.equippingPilot.set(pilot.id);
+    this.pilotMessage.set('');
+    this.pilotError.set('');
+    this.gamesService.equipPilot(pilot.id).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.equippingPilot.set(null))
+    ).subscribe({
+      next: account => {
+        this.account.set(account);
+        this.pilotMessage.set(pilot.name + ' equipado.');
+      },
+      error: response => this.pilotError.set(response.error?.detail || 'Não foi possível equipar o avatar. Tente novamente.'),
     });
   }
 

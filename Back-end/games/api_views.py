@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser, SAFE_METHODS
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Jogo, Cliente, Venda, Carrinho, Favorito, Biblioteca, Avaliacao, AccountAvatar
+from .models import Jogo, Cliente, Venda, Carrinho, Biblioteca, Avaliacao, AccountAvatar
 from .serializers import (
     JogoSerializer,
     ClienteSerializer,
@@ -19,7 +19,8 @@ from .serializers import (
     RegistrationSerializer,
     AccountUpdateSerializer,
 )
-from .services import checkout_demo, download_game
+from .progression import PILOTS, PILOT_CATALOG, award_xp, mission_reference, player_progress
+from .services import acquire_game, checkout_demo, download_game, toggle_favorite
 
 from .permissions import (
     IsAdmin,
@@ -72,23 +73,49 @@ def account_summary(request):
         changes = serializer.validated_data
         with transaction.atomic():
             user = User.objects.select_for_update().get(pk=request.user.pk)
+            if 'pilot_id' in changes:
+                pilot = PILOTS.get(changes['pilot_id'])
+                if pilot is None:
+                    return Response({'detail': 'Avatar desconhecido.'}, status=status.HTTP_400_BAD_REQUEST)
+                if player_progress(user)['level'] < pilot['level']:
+                    return Response({'detail': 'Este avatar ainda está bloqueado.'}, status=status.HTTP_400_BAD_REQUEST)
+                avatar, _ = AccountAvatar.objects.get_or_create(user=user, defaults={'image': b''})
+                avatar.pilot = pilot['id']
+                avatar.save(update_fields=['pilot'])
             if 'first_name' in changes:
                 user.first_name = changes['first_name']
                 user.save(update_fields=['first_name'])
                 request.user.first_name = user.first_name
             if 'avatar' in changes:
-                AccountAvatar.objects.update_or_create(user=user, defaults={'image': changes['avatar']})
+                AccountAvatar.objects.update_or_create(
+                    user=user, defaults={'image': changes['avatar'], 'pilot': ''},
+                )
             elif changes['remove_avatar']:
-                AccountAvatar.objects.filter(user=user).delete()
+                avatar = AccountAvatar.objects.filter(user=user).first()
+                if avatar and avatar.pilot and avatar.image:
+                    avatar.pilot = ''
+                    avatar.save(update_fields=['pilot'])
+                elif avatar:
+                    avatar.delete()
 
     account = _account_data(request)
-    image = AccountAvatar.objects.filter(user=request.user).values_list('image', flat=True).first()
+    avatar = AccountAvatar.objects.filter(user=request.user).first()
+    account['user']['pilot'] = PILOTS.get(avatar.pilot) if avatar else None
     account['user']['avatar_url'] = (
-        'data:image/webp;base64,' + b64encode(image).decode('ascii') if image else None
+        'data:image/webp;base64,' + b64encode(avatar.image).decode('ascii')
+        if avatar and avatar.image and not account['user']['pilot'] else None
     )
+    account['pilots'] = PILOT_CATALOG
     response = Response(account)
     response['Cache-Control'] = 'private, no-store'
     return response
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def claim_mission_api(request):
+    award_xp(request.user, 'mission', mission_reference())
+    return Response(player_progress(request.user))
 
 
 def _account_data(request):
@@ -102,6 +129,7 @@ def _account_data(request):
             'first_name': request.user.first_name,
             'date_joined': request.user.date_joined,
         },
+        'progress': player_progress(request.user),
         'favoritos': JogoSerializer(favorite_games, many=True, context={'request': request}).data,
         'biblioteca': JogoSerializer(library_games, many=True, context={'request': request}).data,
         'carrinho': [{
@@ -121,9 +149,7 @@ def _auth_game_response(request, message):
 @permission_classes([IsAuthenticated])
 def toggle_favorite_api(request, jogo_id):
     jogo = get_object_or_404(Jogo, id=jogo_id)
-    favorite, created = Favorito.objects.get_or_create(usuario=request.user, jogo=jogo)
-    if not created:
-        favorite.delete()
+    created = toggle_favorite(request.user, jogo)
     return _auth_game_response(request, 'Jogo favoritado.' if created else 'Jogo removido dos favoritos.')
 
 
@@ -149,7 +175,7 @@ def remove_cart_api(request, item_id):
 @permission_classes([IsAuthenticated])
 def add_free_game_api(request, jogo_id):
     jogo = get_object_or_404(Jogo, id=jogo_id, gratuito=True)
-    Biblioteca.objects.get_or_create(usuario=request.user, jogo=jogo, defaults={'preco_pago': 0})
+    acquire_game(request.user, jogo)
     return _auth_game_response(request, 'Jogo gratuito adicionado à biblioteca.')
 
 
@@ -186,8 +212,10 @@ def reviews_api(request, jogo_id):
     nota = request.data.get('nota')
     if not isinstance(nota, int) or nota < 1 or nota > 5:
         return Response({'detail': 'A nota deve estar entre 1 e 5.'}, status=status.HTTP_400_BAD_REQUEST)
-    review, _ = Avaliacao.objects.update_or_create(
-        usuario=request.user, jogo=jogo,
-        defaults={'nota': nota, 'comentario': request.data.get('comentario', '')}
-    )
+    with transaction.atomic():
+        review, _ = Avaliacao.objects.update_or_create(
+            usuario=request.user, jogo=jogo,
+            defaults={'nota': nota, 'comentario': request.data.get('comentario', '')}
+        )
+        award_xp(request.user, 'review', jogo.pk)
     return Response(AvaliacaoSerializer(review).data, status=status.HTTP_201_CREATED)

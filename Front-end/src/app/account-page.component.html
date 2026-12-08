@@ -32,7 +32,8 @@
   <div class="profile-overview">
     <section class="profile-card" aria-labelledby="profile-name">
       <span class="profile-avatar" aria-hidden="true">
-        @if (profile.user.avatar_url; as avatar) { <img [src]="avatar" alt=""> }
+        @if (profile.user.pilot; as equipped) { <sg-pilot-portrait [pilot]="equipped" /> }
+        @else if (profile.user.avatar_url; as avatar) { <img [src]="avatar" alt=""> }
         @else { {{ (profile.user.first_name || profile.user.username).charAt(0).toUpperCase() }} }
       </span>
       <div class="profile-identity">
@@ -41,17 +42,21 @@
         @if (profile.user.email) { <p>{{ profile.user.email }}</p> }
         <p>Na SpaceGames desde {{ profile.user.date_joined | date:'dd/MM/yyyy' }}</p>
         @if (!editingProfile()) {
-          <button type="button" class="secondary-button" (click)="editProfile()">Editar perfil</button>
+          <button type="button" class="secondary-button" [disabled]="!!equippingPilot()" (click)="editProfile()">Editar perfil</button>
         }
       </div>
     </section>
-    <section class="profile-progress" aria-labelledby="profile-level">
-      <h2 id="profile-level">Nível {{ progress.level() }}</h2>
-      <p>{{ progress.xp() }} XP</p>
-      <span class="orbit-xp" role="progressbar" aria-label="Progresso para o próximo nível"
-        [attr.aria-valuenow]="progress.levelProgress()"><i [style.width.%]="progress.levelProgress()"></i></span>
-      <small>Progresso salvo neste navegador</small>
-    </section>
+    @if (profile.progress; as progress) {
+      <section class="profile-progress" aria-labelledby="profile-level">
+        <h2 id="profile-level">Nível {{ progress.level }}</h2>
+        <p>{{ progress.xp }} XP acumulados</p>
+        <span class="orbit-xp" role="progressbar" aria-label="Progresso para o próximo nível"
+          [attr.aria-valuemax]="progress.xp_per_level" [attr.aria-valuenow]="progress.xp_in_level">
+          <i [style.width.%]="100 * progress.xp_in_level / progress.xp_per_level"></i>
+        </span>
+        <small>Faltam {{ progress.xp_per_level - progress.xp_in_level }} XP para o nível {{ progress.level + 1 }}.</small>
+      </section>
+    }
   </div>
   @if (editingProfile()) {
     <form class="profile-edit" aria-labelledby="profile-edit-title" (ngSubmit)="saveProfile()">
@@ -70,8 +75,10 @@
         <p role="status">A foto será removida ao salvar.</p>
         <button type="button" class="secondary-button" [disabled]="savingProfile()"
           (click)="removeAvatar.set(false)">Manter foto atual</button>
-      } @else if (profile.user.avatar_url) {
-        <button type="button" class="secondary-button" [disabled]="savingProfile()" (click)="clearAvatar()">Remover foto atual</button>
+      } @else if (profile.user.avatar_url || profile.user.pilot) {
+        <button type="button" class="secondary-button" [disabled]="savingProfile()" (click)="clearAvatar()">
+          {{ profile.user.pilot ? 'Remover avatar equipado' : 'Remover foto atual' }}
+        </button>
       }
       @if (profileError()) { <p role="alert">{{ profileError() }}</p> }
       <div class="profile-edit-actions">
@@ -79,6 +86,40 @@
         <button type="button" class="secondary-button" [disabled]="savingProfile()" (click)="editingProfile.set(false)">Cancelar</button>
       </div>
     </form>
+  }
+  @if (profile.progress && profile.pilots; as pilots) {
+    <section class="profile-pilots" aria-labelledby="pilot-title">
+      <header>
+        <h2 id="pilot-title">Pilotos lendários</h2>
+        <p>Ganhe XP na missão diária, ao favoritar e avaliar jogos ou ao adicioná-los à biblioteca.</p>
+      </header>
+      @if (pilotMessage()) { <p role="status">{{ pilotMessage() }}</p> }
+      @if (pilotError()) { <p role="alert">{{ pilotError() }}</p> }
+      <ul class="pilot-grid">
+        @for (pilot of pilots; track pilot.id) {
+          @let locked = pilot.level > profile.progress.level;
+          @let equipped = profile.user.pilot?.id === pilot.id;
+          <li class="pilot-card" [class.pilot-locked]="locked" [class.pilot-equipped]="equipped">
+            <sg-pilot-portrait [pilot]="pilot" />
+            <div class="pilot-details">
+              <h3>{{ pilot.name }}</h3>
+              <small>Nível {{ pilot.level }}</small>
+              @if (locked) {
+                <span class="pilot-state">Bloqueado</span>
+              } @else if (equipped) {
+                <span class="pilot-state">Equipado</span>
+              } @else {
+                <button type="button" class="secondary-button"
+                  [attr.aria-label]="'Equipar ' + pilot.name"
+                  [disabled]="!!equippingPilot() || editingProfile()" (click)="equipPilot(pilot)">
+                  {{ equippingPilot() === pilot.id ? 'Equipando…' : 'Equipar' }}
+                </button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
   }
   <nav class="profile-shortcuts" aria-label="Atalhos da conta">
     <a routerLink="/biblioteca"><strong>{{ profile.biblioteca.length }}</strong><span>Jogos na biblioteca</span><span aria-hidden="true">→</span></a>

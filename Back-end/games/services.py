@@ -8,7 +8,8 @@ from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 
-from .models import Biblioteca, Carrinho, Jogo
+from .models import Biblioteca, Carrinho, Favorito, Jogo
+from .progression import award_xp
 
 
 def download_game(user, game_id, redirect_external=False):
@@ -39,6 +40,24 @@ def download_game(user, game_id, redirect_external=False):
 
 
 @transaction.atomic
+def acquire_game(user, game):
+    _, created = Biblioteca.objects.get_or_create(usuario=user, jogo=game, defaults={'preco_pago': 0})
+    award_xp(user, 'library', game.pk)
+    return created
+
+
+@transaction.atomic
+def toggle_favorite(user, game):
+    User.objects.select_for_update().get(pk=user.pk)
+    favorite, created = Favorito.objects.get_or_create(usuario=user, jogo=game)
+    if created:
+        award_xp(user, 'favorite', game.pk)
+    else:
+        favorite.delete()
+    return created
+
+
+@transaction.atomic
 def checkout_demo(user):
     if not settings.DEMO_CHECKOUT_ENABLED:
         raise PermissionDenied('A simulação de compra está desativada.')
@@ -48,7 +67,5 @@ def checkout_demo(user):
     if not items:
         raise ValidationError('Seu carrinho está vazio.')
     for item in items:
-        Biblioteca.objects.get_or_create(
-            usuario=user, jogo=item.jogo, defaults={'preco_pago': 0},
-        )
+        acquire_game(user, item.jogo)
     Carrinho.objects.filter(usuario=user, pk__in=[item.pk for item in items]).delete()

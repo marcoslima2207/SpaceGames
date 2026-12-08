@@ -20,8 +20,34 @@ export interface Game {
   download_disponivel?: boolean;
 }
 
+export interface Pilot {
+  id: string;
+  name: string;
+  level: number;
+  sheet: number;
+  slot: number;
+}
+
+export interface PlayerProgress {
+  xp: number;
+  level: number;
+  xp_in_level: number;
+  xp_per_level: number;
+  mission_xp: number;
+  mission_complete: boolean;
+}
+
 export interface AccountSummary {
-  user: { username: string; email: string; first_name: string; date_joined: string; avatar_url?: string | null };
+  user: {
+    username: string;
+    email: string;
+    first_name: string;
+    date_joined: string;
+    avatar_url?: string | null;
+    pilot?: Pilot | null;
+  };
+  progress: PlayerProgress;
+  pilots?: Pilot[];
   favoritos: Game[];
   biblioteca: Game[];
   carrinho: { id: number; jogo: Game; quantidade: number; subtotal: number | string }[];
@@ -59,6 +85,14 @@ export class GamesService {
     if (avatar) data.set('avatar', avatar);
     if (removeAvatar) data.set('remove_avatar', 'true');
     return this.http.patch<AccountSummary>(`${API_URL}/api/auth/me/`, data, { headers: this.authHeaders() });
+  }
+
+  equipPilot(pilotId: string): Observable<AccountSummary> {
+    return this.http.patch<AccountSummary>(`${API_URL}/api/auth/me/`, { pilot_id: pilotId }, { headers: this.authHeaders() });
+  }
+
+  claimDailyMission(): Observable<PlayerProgress> {
+    return this.http.post<PlayerProgress>(`${API_URL}/api/auth/mission/`, {}, { headers: this.authHeaders() });
   }
 
   toggleFavorite(gameId: number): Observable<{ account: AccountSummary }> {

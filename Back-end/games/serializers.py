@@ -86,11 +86,13 @@ class AvaliacaoSerializer(serializers.ModelSerializer):
 class AccountUpdateSerializer(serializers.Serializer):
     first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     avatar = serializers.FileField(required=False)
+    pilot_id = serializers.SlugField(max_length=32, required=False)
     remove_avatar = serializers.BooleanField(required=False, default=False)
 
     def validate(self, data):
-        if data.get('remove_avatar') and 'avatar' in data:
-            raise serializers.ValidationError('Escolha entre enviar e remover a foto.')
+        photo_actions = ('avatar' in data, 'pilot_id' in data, data.get('remove_avatar', False))
+        if sum(photo_actions) > 1:
+            raise serializers.ValidationError('Escolha uma ação para a foto do perfil.')
         return data
 
     def validate_avatar(self, upload):
