@@ -613,10 +613,10 @@ footer { align-items: center; border-top: 1px solid var(--line); color: var(--mu
 }
 
 
-.cart-backdrop {
+.account-art-backdrop {
   height: 100%;
   background: var(--sky);
   mask-image: linear-gradient(#000 83%, transparent);
 }
 
-.cart-backdrop .explore-art { object-position: center 42%; }
+.account-art-backdrop .explore-art { object-position: center 42%; }

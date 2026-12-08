@@ -4,10 +4,11 @@
   </span>
 </ng-template>
 <div class="account-scene">
-  @if (mode === 'carrinho') {
-    <div class="explore-backdrop cart-backdrop" aria-hidden="true">
-      <img class="explore-art explore-art-dark" src="assets/cart/nebula-dark.webp" width="1391" height="1131" alt="">
-      <img class="explore-art explore-art-light" src="assets/cart/nebula-light.webp" width="1391" height="1131" alt="">
+  @if (mode === 'carrinho' || mode === 'favoritos') {
+    @let artFolder = mode === 'carrinho' ? 'cart' : 'favorites';
+    <div class="explore-backdrop account-art-backdrop" aria-hidden="true">
+      <img class="explore-art explore-art-dark" [src]="'assets/' + artFolder + '/nebula-dark.webp'" width="1391" height="1131" alt="">
+      <img class="explore-art explore-art-light" [src]="'assets/' + artFolder + '/nebula-light.webp'" width="1391" height="1131" alt="">
     </div>
   } @else {
     <sg-space-sky />
