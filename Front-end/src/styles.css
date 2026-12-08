@@ -611,3 +611,12 @@ footer { align-items: center; border-top: 1px solid var(--line); color: var(--mu
   .explore-scene .orbit-intro { padding-block: 28px 38px; }
   .explore-scene .orbit-landing { padding-bottom: 48px; }
 }
+
+
+.cart-backdrop {
+  height: 100%;
+  background: var(--sky);
+  mask-image: linear-gradient(#000 83%, transparent);
+}
+
+.cart-backdrop .explore-art { object-position: center 42%; }

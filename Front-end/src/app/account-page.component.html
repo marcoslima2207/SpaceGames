@@ -4,7 +4,14 @@
   </span>
 </ng-template>
 <div class="account-scene">
-  <sg-space-sky />
+  @if (mode === 'carrinho') {
+    <div class="explore-backdrop cart-backdrop" aria-hidden="true">
+      <img class="explore-art explore-art-dark" src="assets/cart/nebula-dark.webp" width="1391" height="1131" alt="">
+      <img class="explore-art explore-art-light" src="assets/cart/nebula-light.webp" width="1391" height="1131" alt="">
+    </div>
+  } @else {
+    <sg-space-sky />
+  }
 <section class="account-page"><div class="account-heading"><div><p class="eyebrow dark">SPACEGAMES / {{ mode | uppercase }}</p><h1>{{ title }}</h1><p>{{ description }}</p></div><a routerLink="/" class="secondary-button">Explorar jogos <span>→</span></a></div>
 @if (message()) {<p class="form-notice" role="status">{{ message() }}</p>}
 @if (!authenticated()) {
