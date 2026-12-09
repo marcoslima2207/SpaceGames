@@ -5,6 +5,7 @@ from rest_framework import serializers
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from .drive_download import drive_file
 from .models import Jogo, Cliente, Venda, Avaliacao
 
 
@@ -14,7 +15,7 @@ class JogoSerializer(serializers.ModelSerializer):
     download_disponivel = serializers.SerializerMethodField()
 
     def get_download_disponivel(self, obj):
-        return bool(obj.link_download or obj.arquivo_instalacao)
+        return bool(obj.arquivo_instalacao or drive_file(obj.link_download))
 
     def get_categoria_nome(self, obj):
         return obj.categoria.nome if obj.categoria else None

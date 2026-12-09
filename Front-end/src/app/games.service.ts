@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpHeaders, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { API_URL } from './api.config';
 
@@ -113,10 +113,8 @@ export class GamesService {
     }, { headers: this.authHeaders() });
   }
 
-  downloadGame(gameId: number): Observable<HttpResponse<Blob>> {
-    return this.http.get(`${API_URL}/api/jogos/${gameId}/download/`, {
-      headers: this.authHeaders(), responseType: 'blob', observe: 'response'
-    });
+  prepareDownload(gameId: number): Observable<{ path: string }> {
+    return this.http.post<{ path: string }>(API_URL + '/api/jogos/' + gameId + '/download/', {}, { headers: this.authHeaders() });
   }
 
   removeFromCart(itemId: number): Observable<unknown> {

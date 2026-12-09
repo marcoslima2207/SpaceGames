@@ -1,41 +1,45 @@
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.http import FileResponse, Http404, HttpResponseRedirect, JsonResponse
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 
 from .models import Biblioteca, Carrinho, Favorito, Jogo
+from .drive_download import drive_download, drive_file
 from .progression import award_xp
 
 
-def download_game(user, game_id, redirect_external=False):
+def game_for_download(user, game_id):
     game = get_object_or_404(Jogo, pk=game_id)
     if not Biblioteca.objects.filter(usuario=user, jogo=game).exists():
-        raise PermissionDenied('Adicione este jogo à sua biblioteca para baixar.')
+        raise PermissionDenied('Adicione o jogo à sua biblioteca para baixar.')
+    if not (game.arquivo_instalacao or drive_file(game.link_download)):
+        raise Http404('Este jogo ainda não possui arquivo disponível para download direto.')
+    return game
 
-    if game.link_download:
-        if urlsplit(game.link_download).scheme not in ('http', 'https'):
-            raise Http404('O link de download está indisponível.')
-        response = (
-            HttpResponseRedirect(game.link_download) if redirect_external
-            else JsonResponse({'url': game.link_download})
-        )
-    elif game.arquivo_instalacao:
+
+def download_game(user, game_id):
+    game = game_for_download(user, game_id)
+    if game.arquivo_instalacao:
         try:
             installation = game.arquivo_instalacao.open('rb')
-        except (FileNotFoundError, OSError):
-            raise Http404('O arquivo de instalação está indisponível.')
-        response = FileResponse(
-            installation, as_attachment=True,
-            filename=Path(game.arquivo_instalacao.name).name,
-        )
+        except FileNotFoundError as error:
+            if not drive_file(game.link_download):
+                raise Http404('O arquivo de instalação está indisponível.') from error
+            response = drive_download(game)
+        else:
+            response = FileResponse(
+                installation, as_attachment=True, filename=Path(game.arquivo_instalacao.name).name,
+            )
     else:
-        raise Http404('Este jogo ainda não possui download disponível.')
+        response = drive_download(game)
+
     response['Cache-Control'] = 'private, no-store'
+    response['Referrer-Policy'] = 'no-referrer'
+    response['X-Content-Type-Options'] = 'nosniff'
     return response
 
 

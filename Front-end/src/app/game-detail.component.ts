@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Game, GamesService, Review } from './games.service';
-import { HttpResponse } from '@angular/common/http';
+import { API_URL } from './api.config';
 import { ImageDirective } from './image.directive';
 import { gameImageUrl } from './game-image';
 
@@ -42,43 +42,24 @@ export class GameDetailComponent implements OnInit {
     }
     this.downloading.set(true);
     this.message.set('');
-    this.gamesService.downloadGame(current.id).subscribe({
-      next: (response) => { void this.openDownload(response, current.titulo); },
-      error: () => {
+    this.gamesService.prepareDownload(current.id).subscribe({
+      next: ({ path }) => {
         this.downloading.set(false);
-        this.message.set('Adicione o jogo à sua biblioteca e confira se o download está disponível.');
+        const origin = API_URL || window.location.origin;
+        const url = new URL(path, origin);
+        if (url.origin !== origin || url.pathname !== '/api/jogos/' + current.id + '/download/arquivo/') {
+          this.message.set('Não foi possível iniciar o download. Tente novamente.');
+          return;
+        }
+        window.location.assign(url.href);
+      },
+      error: response => {
+        this.downloading.set(false);
+        this.message.set(response.error?.detail || 'Não foi possível iniciar o download. Tente novamente.');
       }
     });
   }
 
-  private async openDownload(response: HttpResponse<Blob>, title: string): Promise<void> {
-    try {
-      if (!response.body) throw new Error('Download vazio.');
-      if (response.headers.get('Content-Type')?.includes('application/json')) {
-        const download = JSON.parse(await response.body.text()) as { url: string };
-        const url = new URL(download.url);
-        if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Link inválido.');
-        window.location.assign(url.href);
-      } else {
-        const disposition = response.headers.get('Content-Disposition') || '';
-        const encoded = disposition.match(/filename\*=utf-8''([^;]+)/i);
-        const filename = encoded ? decodeURIComponent(encoded[1])
-          : disposition.match(/filename="([^"]+)"/)?.[1] || title;
-        const url = URL.createObjectURL(response.body);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = filename;
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
-    } catch {
-      this.message.set('Não foi possível abrir este download. Tente novamente.');
-    } finally {
-      this.downloading.set(false);
-    }
-  }
   toggleFavorite(): void { this.runAction((id) => this.gamesService.toggleFavorite(id), 'Favorito atualizado.'); }
   addToCart(): void { this.runAction((id) => this.gamesService.addToCart(id), 'Jogo adicionado ao carrinho.'); }
   addFreeGame(): void { this.runAction((id) => this.gamesService.addFreeGame(id), 'Jogo adicionado à biblioteca.'); }

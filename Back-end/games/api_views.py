@@ -2,6 +2,10 @@ from base64 import b64encode
 
 from django.contrib.auth.models import User
 from django.shortcuts import get_object_or_404
+from django.core import signing
+from django.http import HttpResponseForbidden
+from django.urls import reverse
+from django.views.decorators.http import require_GET
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from rest_framework import status, viewsets
@@ -20,7 +24,7 @@ from .serializers import (
     AccountUpdateSerializer,
 )
 from .progression import PILOTS, PILOT_CATALOG, award_xp, mission_reference, player_progress
-from .services import acquire_game, checkout_demo, download_game, toggle_favorite
+from .services import acquire_game, checkout_demo, download_game, game_for_download, toggle_favorite
 
 from .permissions import (
     IsAdmin,
@@ -194,10 +198,36 @@ def checkout_api(request):
     return _auth_game_response(request, 'Simulação concluída. Jogos adicionados à biblioteca.')
 
 
-@api_view(['GET'])
+_DOWNLOAD_TICKET_SALT = 'spacegames.game-download'
+
+
+@api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 def download_game_api(request, jogo_id):
-    return download_game(request.user, jogo_id)
+    if request.method == 'GET':
+        return download_game(request.user, jogo_id)
+    game_for_download(request.user, jogo_id)
+    ticket = signing.dumps({'user': request.user.pk, 'game': jogo_id}, salt=_DOWNLOAD_TICKET_SALT)
+    path = reverse('download_game_file', kwargs={'jogo_id': jogo_id})
+    response = Response({'path': f'{path}?ticket={ticket}'})
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@require_GET
+def download_game_file(request, jogo_id):
+    try:
+        ticket = signing.loads(request.GET.get('ticket', ''), salt=_DOWNLOAD_TICKET_SALT, max_age=120)
+    except signing.BadSignature:
+        return expired_download_response()
+    if ticket['game'] != jogo_id:
+        return expired_download_response()
+    user = get_object_or_404(User, pk=ticket['user'], is_active=True)
+    return download_game(user, jogo_id)
+
+
+def expired_download_response():
+    return HttpResponseForbidden('Link de download inválido ou expirado. Gere outro no SpaceGames.', content_type='text/plain; charset=utf-8', headers={'Cache-Control': 'private, no-store'})
 
 
 @api_view(['GET', 'POST'])

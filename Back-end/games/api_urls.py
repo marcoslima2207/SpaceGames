@@ -5,7 +5,7 @@ from .api_views import (
 	toggle_favorite_api, add_cart_api, remove_cart_api, add_free_game_api,
 	checkout_api,
 	reviews_api,
-    download_game_api,
+    download_game_api, download_game_file,
 )
 
 router = DefaultRouter()
@@ -26,4 +26,5 @@ urlpatterns += [
 	path('carrinho/finalizar/', checkout_api, name='checkout_api'),
 	path('jogos/<int:jogo_id>/avaliacoes/', reviews_api, name='reviews_api'),
     path('jogos/<int:jogo_id>/download/', download_game_api, name='download_game_api'),
+    path('jogos/<int:jogo_id>/download/arquivo/', download_game_file, name='download_game_file'),
 ]

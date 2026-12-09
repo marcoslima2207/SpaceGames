@@ -1,6 +1,7 @@
 from base64 import b64decode
 from datetime import date
 from io import BytesIO
+from email.message import Message
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -74,7 +75,7 @@ class AccountSecurityTests(TestCase):
         cls.other = User.objects.create_user('other', password='Test-password!84')
         cls.game = Jogo.objects.create(
             titulo='Protected game', preco='10.00',
-            link_download='https://example.com/private-game.zip',
+            link_download='https://drive.google.com/file/d/public-test-id/view?resourcekey=test-key',
         )
 
     def setUp(self):
@@ -133,14 +134,16 @@ class AccountSecurityTests(TestCase):
 
     def test_download_requires_authentication_and_library_ownership(self):
         path = f'/api/jogos/{self.game.pk}/download/'
-        self.assertEqual(self.client.get(path).status_code, 401)
+        self.assertEqual(self.client.post(path).status_code, 401)
         self.client.force_authenticate(self.other)
-        self.assertEqual(self.client.get(path).status_code, 403)
+        self.assertEqual(self.client.post(path).status_code, 403)
         Biblioteca.objects.create(usuario=self.owner, jogo=self.game)
         self.client.force_authenticate(self.owner)
-        response = self.client.get(path)
+        response = self.client.post(path)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()['url'], self.game.link_download)
+        self.assertEqual(response.json(), {'path': response.json()['path']})
+        self.assertTrue(response.json()['path'].startswith(path + 'arquivo/?ticket='))
+        self.assertNotIn('drive.google.com', response.json()['path'])
         self.assertEqual(response['Cache-Control'], 'private, no-store')
 
     def test_download_accepts_jwt_and_refresh_token_can_renew_access(self):
@@ -149,16 +152,20 @@ class AccountSecurityTests(TestCase):
         renewed = self.client.post('/api/token/refresh/', {'refresh': tokens['refresh']})
         self.assertEqual(renewed.status_code, 200)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {renewed.data['access']}")
-        self.assertEqual(self.client.get(f'/api/jogos/{self.game.pk}/download/').status_code, 200)
+        self.assertEqual(self.client.post(f'/api/jogos/{self.game.pk}/download/').status_code, 200)
 
     def test_uploaded_installation_is_served_only_to_its_owner(self):
         with TemporaryDirectory() as directory, override_settings(MEDIA_ROOT=directory):
-            self.game.link_download = ''
             self.game.arquivo_instalacao.save('setup.bin', ContentFile(b'installer-content'))
             Biblioteca.objects.create(usuario=self.owner, jogo=self.game)
             self.client.force_authenticate(self.owner)
-            response = self.client.get(f'/api/jogos/{self.game.pk}/download/')
+            path = f'/api/jogos/{self.game.pk}/download/'
+            ticket = self.client.post(path).json()['path']
+            self.client.force_authenticate(user=None)
+            self.assertEqual(self.client.get(ticket + 'a').status_code, 403)
+            response = self.client.get(ticket)
             self.assertEqual(response.status_code, 200)
+            self.assertEqual(response['Content-Length'], '17')
             self.assertEqual(b''.join(response.streaming_content), b'installer-content')
             self.assertIn('attachment;', response['Content-Disposition'])
             response.close()
@@ -176,7 +183,51 @@ class AccountSecurityTests(TestCase):
         self.assertEqual(self.client.get(path).status_code, 403)
         self.client.force_login(self.owner)
         Biblioteca.objects.create(usuario=self.owner, jogo=self.game)
-        self.assertRedirects(self.client.get(path), self.game.link_download, fetch_redirect_response=False)
+        with TemporaryDirectory() as directory, override_settings(MEDIA_ROOT=directory):
+            self.game.arquivo_instalacao.save('demo.zip', ContentFile(b'demo'))
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(b''.join(response.streaming_content), b'demo')
+            self.assertNotIn('Location', response)
+            response.close()
+
+    @override_settings(GOOGLE_DRIVE_API_KEY='')
+    def test_public_drive_attachment_is_streamed_as_a_site_download(self):
+        upstream = BytesIO(b'installation file')
+        upstream.status = 200
+        upstream.headers = Message()
+        upstream.headers['Content-Type'] = 'application/zip'
+        upstream.headers['Content-Disposition'] = 'attachment; filename="demo.zip"'
+        upstream.headers['Content-Length'] = '17'
+        Biblioteca.objects.create(usuario=self.owner, jogo=self.game)
+        self.client.force_authenticate(self.owner)
+        path = self.client.post(f'/api/jogos/{self.game.pk}/download/').json()['path']
+        self.client.force_authenticate(user=None)
+        with patch('games.drive_download.build_opener') as opener:
+            opener.return_value.open.return_value = upstream
+            response = self.client.get(path)
+            outgoing = opener.return_value.open.call_args.args[0].full_url
+            self.assertEqual(outgoing, 'https://drive.google.com/uc?id=public-test-id&export=download&resourcekey=test-key')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Disposition'], 'attachment; filename="demo.zip"')
+        self.assertNotIn('Location', response)
+        self.assertEqual(b''.join(response.streaming_content), b'installation file')
+        response.close()
+        self.assertTrue(upstream.closed)
+
+    @override_settings(GOOGLE_DRIVE_API_KEY='')
+    def test_drive_html_is_not_served_as_a_game(self):
+        upstream = BytesIO(b'<html>Download unavailable</html>')
+        upstream.status = 200
+        upstream.headers = Message()
+        upstream.headers['Content-Type'] = 'text/html'
+        Biblioteca.objects.create(usuario=self.owner, jogo=self.game)
+        self.client.force_authenticate(self.owner)
+        with patch('games.drive_download.build_opener') as opener:
+            opener.return_value.open.return_value = upstream
+            response = self.client.get(f'/api/jogos/{self.game.pk}/download/')
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(upstream.closed)
 
     def test_checkout_requires_explicit_simulation_confirmation(self):
         self.client.force_authenticate(self.owner)

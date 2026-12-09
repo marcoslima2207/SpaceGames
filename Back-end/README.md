@@ -169,3 +169,8 @@ Projeto desenvolvido para fins acadêmicos e de aprendizado.
 <p align="center">
   <img src="https://media.tenor.com/KfL3l_4SuVEAAAAj/mario-super-mario-world.gif" width="200">
 </p>
+### Downloads de jogos
+
+No admin, anexe o instalador ao jogo ou informe o link compartilhado de um arquivo do Google Drive com download permitido. Para produção, o campo de instalador deve apontar para armazenamento persistente. Os arquivos são enviados pela API do SpaceGames somente a contas que têm o jogo na biblioteca. O navegador recebe um link temporário do SpaceGames e usa o gerenciador de downloads.
+
+Se os arquivos públicos do Drive exigirem a API para download, ative a Drive API e configure a chave de servidor em GOOGLE_DRIVE_API_KEY no Render. Nenhuma chave vai para o frontend. Os arquivos precisam permitir download. Links de páginas, pastas e arquivos que exigem login no Drive não são instaladores disponíveis para esse fluxo.

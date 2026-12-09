@@ -24,4 +24,4 @@ urlpatterns = [
 
 # MEDIA (uploads)
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    urlpatterns += static(f'{settings.MEDIA_URL}jogos/', document_root=settings.MEDIA_ROOT / 'jogos')

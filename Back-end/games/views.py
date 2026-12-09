@@ -365,4 +365,4 @@ def criar_cliente(request):
 
 @login_required
 def download_jogo(request, jogo_id):
-    return download_game(request.user, jogo_id, redirect_external=True)
+    return download_game(request.user, jogo_id)
