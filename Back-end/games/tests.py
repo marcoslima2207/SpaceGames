@@ -310,7 +310,7 @@ class AccountProgressTests(TestCase):
         self.assertEqual(equipped.status_code, 200)
         self.assertEqual(equipped.data['user']['pilot']['id'], 'velocista')
         self.assertIsNone(equipped.data['user']['avatar_url'])
-        self.assertEqual(len(equipped.data['pilots']), 24)
+        self.assertEqual(len(equipped.data['pilots']), 40)
 
         self.client.force_authenticate(self.other)
         other = self.client.get(self.profile_url).data
@@ -321,6 +321,34 @@ class AccountProgressTests(TestCase):
         removed = self.client.patch(self.profile_url, {'remove_avatar': True}, format='json')
         self.assertIsNone(removed.data['user']['pilot'])
         self.assertEqual(removed.data['user']['avatar_url'], photo)
+
+    def test_pilots_unlock_one_per_level(self):
+        catalog = self.client.get(self.profile_url).data['pilots']
+        self.assertEqual([pilot['level'] for pilot in catalog], list(range(1, 41)))
+        pilots = {pilot['id']: pilot for pilot in catalog}
+        self.assertEqual((pilots['dragao-de-cristal']['level'], pilots['dragao-de-cristal']['sheet']), (5, 4))
+        self.assertEqual((pilots['princesa-de-rosa']['level'], pilots['princesa-de-rosa']['sheet']), (2, 5))
+
+        for pilot_id in ('dragao-de-cristal', 'princesa-de-rosa'):
+            response = self.client.patch(self.profile_url, {'pilot_id': pilot_id}, format='json')
+            self.assertEqual(response.status_code, 400)
+
+        for reference in range(2):
+            award_xp(self.player, 'library', reference)
+        response = self.client.patch(self.profile_url, {'pilot_id': 'princesa-de-rosa'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['user']['pilot']['id'], 'princesa-de-rosa')
+
+        for reference in range(2, 6):
+            award_xp(self.player, 'library', reference)
+        self.assertEqual(self.client.get(self.profile_url).data['progress']['level'], 4)
+        response = self.client.patch(self.profile_url, {'pilot_id': 'dragao-de-cristal'}, format='json')
+        self.assertEqual(response.status_code, 400)
+
+        award_xp(self.player, 'library', 6)
+        response = self.client.patch(self.profile_url, {'pilot_id': 'dragao-de-cristal'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['user']['pilot']['id'], 'dragao-de-cristal')
 
     def test_visitor_cannot_claim_mission(self):
         self.client.force_authenticate(user=None)

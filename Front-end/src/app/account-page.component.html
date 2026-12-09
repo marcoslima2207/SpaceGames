@@ -97,8 +97,8 @@
       @if (pilotError()) { <p role="alert">{{ pilotError() }}</p> }
       <ul class="pilot-grid">
         @for (pilot of pilots; track pilot.id) {
-          @let locked = pilot.level > profile.progress.level;
           @let equipped = profile.user.pilot?.id === pilot.id;
+          @let locked = !equipped && pilot.level > profile.progress.level;
           <li class="pilot-card" [class.pilot-locked]="locked" [class.pilot-equipped]="equipped">
             <sg-pilot-portrait [pilot]="pilot" />
             <div class="pilot-details">

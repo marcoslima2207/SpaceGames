@@ -1,0 +1,26 @@
+:host {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+
+.portrait-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-size: 714.286% auto;
+  background-repeat: no-repeat;
+  animation: portrait-float var(--float-duration) ease-in-out var(--float-delay) infinite;
+}
+
+@keyframes portrait-float {
+  0%, 100% { transform: scale(1.055) translate(-0.35%, 0.55%) rotate(-0.4deg); }
+  25% { transform: scale(1.055) translate(0.55%, -0.45%) rotate(-0.15deg); }
+  50% { transform: scale(1.055) translate(0.35%, -1.15%) rotate(0.45deg); }
+  75% { transform: scale(1.055) translate(-0.5%, -0.45%) rotate(0.12deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portrait-art { animation: none; }
+}
