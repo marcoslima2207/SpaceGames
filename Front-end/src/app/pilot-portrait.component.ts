@@ -15,7 +15,7 @@ import type { Pilot } from './games.service';
 export class PilotPortraitComponent {
   readonly pilot = input.required<Pilot>();
   readonly floatDelay = computed(() => `-${(this.pilot().sheet * 0.47 + this.pilot().slot * 0.83).toFixed(2)}s`);
-  readonly floatDuration = computed(() => `${(5.4 + (this.pilot().slot % 4) * 0.35).toFixed(2)}s`);
+  readonly floatDuration = computed(() => `${(3.2 + (this.pilot().slot % 4) * 0.24).toFixed(2)}s`);
   readonly art = computed(() => `url("assets/pilots/pilots-${this.pilot().sheet}.jpg")`);
   readonly position = computed(() => {
     const { sheet, slot } = this.pilot();
