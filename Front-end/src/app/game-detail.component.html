@@ -1,8 +1,189 @@
 @if (loading()) {
-  <section class="loading-state"><div class="loading-rocket"><img sgImage decoding="async" width="64" height="64" src="assets/rocket.gif" alt="Foguete subindo"></div><p>Carregando jogo...</p><span class="loading-caption">ABRINDO PORTAL DE JOGO</span></section>
+  <section class="loading-state" role="status">
+    <div class="loading-rocket"><img sgImage width="64" height="64" src="assets/rocket.gif" alt=""></div>
+    <p>Carregando jogo…</p>
+  </section>
 } @else if (game(); as current) {
-  <section class="detail-hero"><div class="detail-cover"><img sgImage decoding="async" width="600" height="800" fetchpriority="high" [src]="imageUrl(current)" [alt]="current.titulo"></div><div class="detail-copy"><p class="eyebrow dark">{{ current.categoria_nome || 'JOGO DIGITAL' }}</p><h1>{{ current.titulo }}</h1><div class="detail-chips"><span>🎮 {{ current.desenvolvedor || 'SpaceGames Studio' }}</span><span>★ {{ current.avaliacao || '—' }}/5</span>@if (current.ano_lancamento) {<span>◷ {{ current.ano_lancamento }}</span>}</div><p class="detail-price">{{ formatPrice(current) }}</p><div class="detail-actions"><button class="primary-button" (click)="current.gratuito ? addFreeGame() : addToCart()">{{ current.gratuito ? 'Adicionar grátis' : 'Adicionar ao carrinho' }} <span>→</span></button><button class="secondary-button" (click)="toggleFavorite()">♡ Favoritar</button>@if (current.download_disponivel) {<button class="secondary-button" (click)="downloadGame()" [disabled]="downloading()">{{ downloading() ? 'Preparando download...' : '↓ Baixar jogo' }}</button>}</div>@if (message()) {<p class="form-notice">{{ message() }}</p>}</div></section>
-  <section class="detail-body"><p class="eyebrow dark">SOBRE O JOGO</p><h2>Uma aventura esperando por você.</h2><p>{{ current.descricao }}</p><a routerLink="/" class="back-link">← Voltar ao catálogo</a><div class="reviews-section"><p class="eyebrow dark">AVALIAÇÕES DA COMUNIDADE</p><h2>O que os jogadores acharam.</h2>@if (reviews().length) {@for (review of reviews(); track review.id) {<article class="review-card"><strong>{{ review.usuario_nome }}</strong><span>{{ '★'.repeat(review.nota) }}</span><p>{{ review.comentario || 'Sem comentário.' }}</p></article>}} @else {<p class="review-empty">Ainda não há avaliações. Seja o primeiro a avaliar.</p>}<form class="review-form" (ngSubmit)="saveReview()"><label>Nota <select name="reviewNote" [(ngModel)]="reviewNote"><option [ngValue]="5">★★★★★</option><option [ngValue]="4">★★★★</option><option [ngValue]="3">★★★</option><option [ngValue]="2">★★</option><option [ngValue]="1">★</option></select></label><textarea name="reviewComment" [(ngModel)]="reviewComment" placeholder="Conte sua experiência..."></textarea><button class="secondary-button" type="submit">Publicar avaliação</button></form></div></section>
+  <div class="game-page">
+    <div class="game-ambient" aria-hidden="true">
+      <img [src]="imageUrl(current)" alt="" fetchpriority="low">
+    </div>
+    <div class="game-shell">
+      <nav class="game-crumb" aria-label="Localização">
+        <a routerLink="/">← Explorar</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{{ current.titulo }}</span>
+      </nav>
+      <section class="game-intro" aria-labelledby="game-title">
+        <div class="game-art">
+          <button type="button" class="game-cover" aria-haspopup="dialog" (click)="coverDialog.showModal()">
+            <img sgImage [src]="imageUrl(current)" alt="" fetchpriority="high">
+            <span>Ampliar capa <span aria-hidden="true">↗</span></span>
+          </button>
+        </div>
+        <div class="game-info">
+          <p class="game-category">{{ catalogText(current.categoria_nome || 'Jogo digital') }}</p>
+          <h1 id="game-title">{{ current.titulo }}</h1>
+          <div class="game-meta">
+            @if (current.ano_lancamento) { <span>{{ current.ano_lancamento }}</span> }
+            <button type="button" (click)="showReviews(reviewsTab)">
+              <b aria-hidden="true">★</b>
+              {{ reviewAverage() ? formatRating(reviewAverage()) + ' / 5' : 'Ver avaliações' }}
+              <span aria-hidden="true">↓</span>
+            </button>
+          </div>
+          <div class="game-purchase">
+            <p class="game-price">{{ formatPrice(current) }}</p>
+            <div class="game-actions">
+              @if (owned()) {
+                @if (current.download_disponivel) {
+                  <button class="game-primary" type="button" (click)="downloadGame()" [disabled]="downloading()">
+                    {{ downloading() ? 'Preparando…' : '↓ Baixar jogo' }}
+                  </button>
+                }
+                <a class="game-secondary" routerLink="/biblioteca">Na sua biblioteca ↗</a>
+              } @else if (inCart()) {
+                <a class="game-primary" routerLink="/carrinho">Ver carrinho →</a>
+              } @else {
+                <button class="game-primary" type="button" (click)="acquireGame(current)" [disabled]="!!pending()">
+                  {{ pending() === 'library' || pending() === 'cart'
+                    ? 'Adicionando…' : current.gratuito ? 'Adicionar grátis' : 'Adicionar ao carrinho' }}
+                  <span aria-hidden="true">→</span>
+                </button>
+              }
+              <button class="game-secondary game-favorite" type="button" [attr.aria-pressed]="favorite()"
+                [disabled]="!!pending()" (click)="toggleFavorite()">
+                <span aria-hidden="true">{{ favorite() ? '♥' : '♡' }}</span>
+                {{ pending() === 'favorite' ? 'Salvando…' : favorite() ? 'Favoritado' : 'Favoritar' }}
+              </button>
+            </div>
+          </div>
+          @if (!owned() && current.gratuito && current.download_disponivel) {
+            <p class="game-note">Adicione à biblioteca para baixar direto pelo SpaceGames.</p>
+          }
+          @if (message()) { <p class="game-notice" role="status">{{ message() }}</p> }
+        </div>
+      </section>
+
+      <div class="game-content">
+        <section class="game-panel" aria-label="Informações do jogo">
+          <div class="game-tabs" role="tablist" aria-label="Sobre e avaliações" (keydown)="navigateTabs($event, aboutTab, reviewsTab)">
+            <button #aboutTab type="button" role="tab" id="game-about-tab" aria-controls="game-about"
+              [attr.aria-selected]="tab() === 'about'" [attr.tabindex]="tab() === 'about' ? 0 : -1"
+              (click)="tab.set('about')">Sobre o jogo</button>
+            <button #reviewsTab type="button" role="tab" id="game-reviews-tab" aria-controls="game-reviews"
+              [attr.aria-selected]="tab() === 'reviews'" [attr.tabindex]="tab() === 'reviews' ? 0 : -1"
+              (click)="tab.set('reviews')">Avaliações <span>{{ reviews().length }}</span></button>
+          </div>
+          <div class="game-tab-body" id="game-about" role="tabpanel" aria-labelledby="game-about-tab" tabindex="0"
+            [hidden]="tab() !== 'about'">
+            <h2>Sobre o jogo</h2>
+            @if (current.descricao) {
+              <p class="game-description">{{ catalogText(current.descricao) }}</p>
+            } @else {
+              <p class="game-note">A descrição deste jogo ainda não está disponível.</p>
+            }
+          </div>
+          <div class="game-tab-body" id="game-reviews" role="tabpanel" aria-labelledby="game-reviews-tab" tabindex="0"
+            [hidden]="tab() !== 'reviews'">
+            <h2>Avaliações da comunidade</h2>
+            @if (reviewError()) {
+              <p class="game-review-state">Não foi possível carregar as avaliações.</p>
+            } @else if (!reviews().length) {
+              <p class="game-review-state">Ainda não há avaliações. Seja o primeiro a avaliar.</p>
+            } @else {
+              <div class="game-review-summary">
+                <b aria-hidden="true">★</b>
+                <strong>{{ formatRating(reviewAverage()) }} / 5</strong>
+                <span>{{ reviews().length }} {{ reviews().length === 1 ? 'avaliação' : 'avaliações' }}</span>
+              </div>
+            }
+            @for (review of reviews(); track review.id) {
+              <article class="game-review">
+                <header><strong>{{ review.usuario_nome }}</strong>
+                  <span [attr.aria-label]="review.nota + ' de 5 estrelas'">{{ '★'.repeat(review.nota) }}</span></header>
+                @if (review.comentario) { <p>{{ review.comentario }}</p> }
+                <small>{{ review.data_criacao | date:'dd/MM/yyyy' }}</small>
+              </article>
+            }
+            @if (signedIn()) {
+              <form class="game-review-form" (ngSubmit)="saveReview()">
+                <h3>{{ ownReview() ? 'Editar sua avaliação' : 'Avaliar este jogo' }}</h3>
+                <fieldset [disabled]="savingReview()">
+                  <legend>Sua nota</legend>
+                  <div class="game-stars" (mouseleave)="hoverNote.set(0)">
+                    @for (note of notes; track note) {
+                      <label [class.star-filled]="note <= (hoverNote() || reviewNote)" (mouseenter)="hoverNote.set(note)">
+                        <input type="radio" name="reviewNote" [value]="note" [(ngModel)]="reviewNote"
+                          [attr.aria-label]="note + (note === 1 ? ' estrela' : ' estrelas')">
+                        <span aria-hidden="true">★</span>
+                      </label>
+                    }
+                  </div>
+                </fieldset>
+                <label for="review-comment">Comentário <span>(opcional)</span></label>
+                <textarea id="review-comment" name="reviewComment" rows="3" [(ngModel)]="reviewComment"
+                  placeholder="Conte como foi jogar" [disabled]="savingReview()"></textarea>
+                <button class="game-primary" type="submit" [disabled]="savingReview() || !reviewNote">
+                  {{ savingReview() ? 'Salvando…' : ownReview() ? 'Salvar avaliação' : 'Publicar avaliação' }}
+                </button>
+                @if (reviewMessage()) { <p class="game-notice" role="status">{{ reviewMessage() }}</p> }
+              </form>
+            } @else {
+              <div class="game-review-join">
+                <p>Entre na sua conta para avaliar e comentar.</p>
+                <a class="game-secondary" routerLink="/login">Entrar para avaliar <span aria-hidden="true">→</span></a>
+              </div>
+            }
+          </div>
+        </section>
+
+        <aside class="game-panel game-facts" aria-labelledby="game-facts-heading">
+          <h2 id="game-facts-heading">Ficha do jogo</h2>
+          <dl>
+            @if (current.categoria_nome) {
+              <div><dt>Gênero</dt><dd>{{ catalogText(current.categoria_nome) }}</dd></div>
+            }
+            @if (current.desenvolvedor) {
+              <div><dt>Desenvolvedora</dt><dd>{{ catalogText(current.desenvolvedor) }}</dd></div>
+            }
+            @if (current.ano_lancamento) {
+              <div><dt>Lançamento</dt><dd>{{ current.ano_lancamento }}</dd></div>
+            }
+            <div><dt>Formato</dt><dd>Digital</dd></div>
+            @if (current.download_disponivel) {
+              <div><dt>Download</dt><dd>Disponível no SpaceGames</dd></div>
+            }
+          </dl>
+        </aside>
+      </div>
+      @if (related().length) {
+        <section class="game-related" aria-labelledby="game-related-heading">
+          <div class="game-section-heading">
+            <h2 id="game-related-heading">Mais jogos para explorar</h2>
+            <a routerLink="/">Ver catálogo <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="game-related-grid">
+            @for (item of related(); track item.id) {
+              <a class="game-panel game-related-card" [routerLink]="['/jogo', item.id]">
+                <img sgImage [src]="imageUrl(item)" alt="" width="74" height="88" loading="lazy">
+                <span><strong>{{ item.titulo }}</strong><small>{{ formatPrice(item) }}</small></span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            }
+          </div>
+        </section>
+      }
+    </div>
+    <dialog #coverDialog class="game-cover-dialog" aria-labelledby="full-cover-title">
+      <header><h2 id="full-cover-title">{{ current.titulo }}</h2>
+        <form method="dialog"><button class="game-secondary" type="submit" aria-label="Fechar capa">×</button></form></header>
+      <img sgImage [src]="imageUrl(current)" [alt]="current.titulo" loading="lazy">
+    </dialog>
+  </div>
 } @else {
-  <section class="empty-state"><span class="empty-icon">⌕</span><h2>Jogo não encontrado</h2><a routerLink="/">Voltar ao catálogo</a></section>
+  <section class="empty-state">
+    <h2>{{ loadError() ? 'Não foi possível carregar o jogo' : 'Jogo não encontrado' }}</h2>
+    <a routerLink="/" class="back-link">← Voltar ao catálogo</a>
+  </section>
 }
