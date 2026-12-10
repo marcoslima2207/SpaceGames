@@ -1,3 +1,4 @@
+from html.parser import HTMLParser
 from pathlib import Path
 import re
 from urllib.error import URLError
@@ -5,13 +6,59 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from django.conf import settings
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
+from django.utils.html import format_html
 from django.utils.http import parse_header_parameters
 from django.utils.text import slugify
 
 _DRIVE_VALUE = re.compile(r'[A-Za-z0-9_-]{1,160}')
 _DRIVE_HOSTS = {'drive.google.com', 'drive.usercontent.google.com', 'drive.googleusercontent.com'}
 _DOWNLOAD_ERROR = 'O arquivo do jogo está indisponível para download direto.'
+_CONFIRM_ENDPOINT = 'https://drive.usercontent.google.com/download'
+
+
+class DriveConfirmationForm(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.inside = False
+        self.fields = {}
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == 'form':
+            self.inside = (
+                attributes.get('id') == 'download-form'
+                and attributes.get('action') == _CONFIRM_ENDPOINT
+                and (attributes.get('method') or '').lower() == 'get'
+            )
+        if self.inside and tag == 'input' and attributes.get('type') == 'hidden':
+            name, value = attributes.get('name'), attributes.get('value') or ''
+            if name in {'id', 'export', 'confirm', 'uuid'} and _DRIVE_VALUE.fullmatch(value):
+                self.fields[name] = value
+
+    def handle_endtag(self, tag):
+        if tag == 'form':
+            self.inside = False
+
+    def matches(self, file_id):
+        return (
+            self.fields.get('id') == file_id
+            and self.fields.get('export') == 'download'
+            and 'confirm' in self.fields
+            and 'uuid' in self.fields
+        )
+
+
+def confirmation_page(game, confirmation_url):
+    return HttpResponse(format_html(
+        '<!doctype html><html lang="pt-BR"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        '<title>Confirmar download · SpaceGames</title><main>'
+        '<h1>Confirmar download</h1><p>{}</p>'
+        '<p>O Google Drive informa que não consegue verificar este arquivo devido ao tamanho.</p>'
+        '<p><a href="{}">Confirmar e baixar pelo SpaceGames</a></p></main></html>',
+        game.titulo, confirmation_url,
+    ))
 
 
 def drive_file(link):
@@ -42,7 +89,7 @@ class DriveRedirectHandler(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def drive_download(game):
+def drive_download(game, *, confirmation_url=None, confirmed=False):
     source = drive_file(game.link_download)
     if source is None:
         raise Http404(_DOWNLOAD_ERROR)
@@ -60,8 +107,22 @@ def drive_download(game):
             params['resourcekey'] = resource_key
         url = 'https://drive.google.com/uc?' + urlencode(params)
 
+    opener = build_opener(DriveRedirectHandler())
     try:
-        upstream = build_opener(DriveRedirectHandler()).open(Request(url, headers=headers), timeout=20)
+        upstream = opener.open(Request(url, headers=headers), timeout=20)
+        if (confirmation_url and not settings.GOOGLE_DRIVE_API_KEY
+                and upstream.headers.get_content_type() == 'text/html'):
+            with upstream:
+                form = DriveConfirmationForm()
+                form.feed(upstream.read(65536).decode('utf-8', errors='replace'))
+            if not form.matches(file_id):
+                raise Http404(_DOWNLOAD_ERROR)
+            if not confirmed:
+                return confirmation_page(game, confirmation_url)
+            if resource_key:
+                form.fields['resourcekey'] = resource_key
+            url = f'{_CONFIRM_ENDPOINT}?{urlencode(form.fields)}'
+            upstream = opener.open(Request(url, headers=headers), timeout=20)
     except (URLError, OSError, ValueError) as error:
         raise Http404(_DOWNLOAD_ERROR) from error
 

@@ -1,4 +1,5 @@
 from base64 import b64encode
+from urllib.parse import urlencode
 
 from django.contrib.auth.models import User
 from django.shortcuts import get_object_or_404
@@ -216,14 +217,20 @@ def download_game_api(request, jogo_id):
 
 @require_GET
 def download_game_file(request, jogo_id):
+    signed_ticket = request.GET.get('ticket', '')
     try:
-        ticket = signing.loads(request.GET.get('ticket', ''), salt=_DOWNLOAD_TICKET_SALT, max_age=120)
+        ticket = signing.loads(signed_ticket, salt=_DOWNLOAD_TICKET_SALT, max_age=120)
     except signing.BadSignature:
         return expired_download_response()
     if ticket['game'] != jogo_id:
         return expired_download_response()
     user = get_object_or_404(User, pk=ticket['user'], is_active=True)
-    return download_game(user, jogo_id)
+    confirmation_query = urlencode({'ticket': signed_ticket, 'confirm_drive': '1'})
+    return download_game(
+        user, jogo_id,
+        confirmation_url=f'?{confirmation_query}',
+        confirmed=request.GET.get('confirm_drive') == '1',
+    )
 
 
 def expired_download_response():
