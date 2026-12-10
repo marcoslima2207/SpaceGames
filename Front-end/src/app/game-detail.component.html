@@ -65,6 +65,8 @@
         </div>
       </section>
 
+      <sg-gameplay-gallery [title]="current.titulo" [album]="gameplayAlbum()" />
+
       <div class="game-content">
         <section class="game-panel" aria-label="Informações do jogo">
           <div class="game-tabs" role="tablist" aria-label="Sobre e avaliações" (keydown)="navigateTabs($event, aboutTab, reviewsTab)">

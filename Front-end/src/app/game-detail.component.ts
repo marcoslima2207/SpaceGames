@@ -9,6 +9,8 @@ import { API_URL } from './api.config';
 import { repairCatalogText } from './catalog-text';
 import { ImageDirective } from './image.directive';
 import { gameImageUrl } from './game-image';
+import { findGameplayAlbum } from './gameplay-gallery/gameplay-catalog';
+import { GameplayGalleryComponent } from './gameplay-gallery/gameplay-gallery.component';
 
 type DetailTab = 'about' | 'reviews';
 type AccountAction = 'favorite' | 'library' | 'cart';
@@ -16,7 +18,7 @@ type AccountAction = 'favorite' | 'library' | 'cart';
 @Component({
   selector: 'sg-game-detail',
   standalone: true,
-  imports: [DatePipe, FormsModule, RouterLink, ImageDirective],
+  imports: [DatePipe, FormsModule, RouterLink, ImageDirective, GameplayGalleryComponent],
   templateUrl: './game-detail.component.html',
   styleUrl: './game-detail.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,6 +44,7 @@ export class GameDetailComponent implements OnInit {
   readonly signedIn = signal(false);
   readonly hoverNote = signal(0);
   readonly notes = [1, 2, 3, 4, 5];
+  readonly gameplayAlbum = computed(() => findGameplayAlbum(this.game()?.titulo ?? ''));
   readonly reviewAverage = computed(() => {
     const reviews = this.reviews();
     return reviews.length ? reviews.reduce((total, review) => total + review.nota, 0) / reviews.length : 0;

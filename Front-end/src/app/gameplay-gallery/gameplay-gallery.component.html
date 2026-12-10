@@ -1,0 +1,74 @@
+<section class="gallery" aria-label="Galeria de gameplay" (keydown)="useKeyboard($event)">
+  <header class="gallery-header">
+    <h2>Gameplay</h2>
+    @if (current()) {
+      <span class="count" aria-live="polite" aria-atomic="true">
+        <span class="visually-hidden">Captura </span>{{ index() + 1 }} / {{ screenshots().length }}
+      </span>
+    }
+  </header>
+  @if (current(); as screenshot) {
+    <div class="stage"
+      (touchstart)="beginSwipe($event)" (touchend)="endSwipe($event)" (touchcancel)="cancelSwipe()">
+      <button #enlargeButton type="button" class="enlarge" aria-label="Abrir captura em tela cheia" (click)="openViewer($event)">
+        @for (image of [screenshot]; track image.file) {
+          @if (failed().has(image.file)) {
+            <span class="unavailable">Não foi possível carregar esta captura.</span>
+          } @else {
+            <img [class.ready]="loaded().has(image.file)" [src]="imageUrl(image.file)" [alt]="image.alt"
+              loading="lazy" decoding="async" (load)="recordLoad(image.file, true)" (error)="recordLoad(image.file, false)">
+          }
+        }
+        <span class="expand-icon" aria-hidden="true">⛶</span>
+      </button>
+      @if (screenshots().length > 1) {
+        <button type="button" class="control previous" aria-label="Captura anterior" (click)="step(-1)">‹</button>
+        <button type="button" class="control next" aria-label="Próxima captura" (click)="step(1)">›</button>
+      }
+    </div>
+
+    @if (screenshots().length > 1) {
+      <div #thumbnails class="thumbnails" role="group" aria-label="Miniaturas">
+        @for (image of screenshots(); track image.file; let position = $index) {
+          <button type="button" class="thumbnail" [attr.aria-pressed]="position === index()"
+            [attr.aria-label]="'Captura ' + (position + 1) + ': ' + image.alt" (click)="select(position)">
+            @let preview = image.thumbnail || image.file;
+            @if (!failed().has(preview)) {
+              <img [class.ready]="loaded().has(preview)" [src]="imageUrl(preview)" alt=""
+                loading="lazy" decoding="async" (load)="recordLoad(preview, true)" (error)="recordLoad(preview, false)">
+            } @else {
+              <span aria-hidden="true">{{ position + 1 }}</span>
+            }
+          </button>
+        }
+      </div>
+    }
+    <a class="source" [href]="screenshot.source || album()?.source" target="_blank" rel="noopener noreferrer">Fonte da captura</a>
+
+    <dialog #viewer class="viewer" [attr.aria-label]="'Gameplay de ' + title() + ' em tela cheia'"
+      (close)="enlargeButton.focus({ preventScroll: true })">
+      <div class="viewer-bar">
+        <span>{{ title() }}</span>
+        <span class="count" aria-live="polite">{{ index() + 1 }} / {{ screenshots().length }}</span>
+      </div>
+      <button type="button" class="control close" aria-label="Fechar tela cheia" autofocus (click)="viewer.close()">×</button>
+      <div class="viewer-stage"
+        (touchstart)="beginSwipe($event)" (touchend)="endSwipe($event)" (touchcancel)="cancelSwipe()">
+        @for (image of [screenshot]; track image.file) {
+          @if (failed().has(image.file)) {
+            <span class="unavailable">Não foi possível carregar esta captura.</span>
+          } @else {
+            <img [class.ready]="loaded().has(image.file)" [src]="imageUrl(image.file)" [alt]="image.alt"
+              loading="lazy" decoding="async" (load)="recordLoad(image.file, true)" (error)="recordLoad(image.file, false)">
+          }
+        }
+        @if (screenshots().length > 1) {
+          <button type="button" class="control previous" aria-label="Captura anterior em tela cheia" (click)="step(-1)">‹</button>
+          <button type="button" class="control next" aria-label="Próxima captura em tela cheia" (click)="step(1)">›</button>
+        }
+      </div>
+    </dialog>
+  } @else {
+    <p class="empty">Ainda não há capturas de gameplay para este jogo.</p>
+  }
+</section>
