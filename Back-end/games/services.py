@@ -21,7 +21,7 @@ def game_for_download(user, game_id):
     return game
 
 
-def download_game(user, game_id):
+def download_game(user, game_id, *, confirmation_url=None, confirmed=False):
     game = game_for_download(user, game_id)
     if game.arquivo_instalacao:
         try:
@@ -29,13 +29,13 @@ def download_game(user, game_id):
         except FileNotFoundError as error:
             if not drive_file(game.link_download):
                 raise Http404('O arquivo de instalação está indisponível.') from error
-            response = drive_download(game)
+            response = drive_download(game, confirmation_url=confirmation_url, confirmed=confirmed)
         else:
             response = FileResponse(
                 installation, as_attachment=True, filename=Path(game.arquivo_instalacao.name).name,
             )
     else:
-        response = drive_download(game)
+        response = drive_download(game, confirmation_url=confirmation_url, confirmed=confirmed)
 
     response['Cache-Control'] = 'private, no-store'
     response['Referrer-Policy'] = 'no-referrer'

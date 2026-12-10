@@ -216,6 +216,50 @@ class AccountSecurityTests(TestCase):
         self.assertTrue(upstream.closed)
 
     @override_settings(GOOGLE_DRIVE_API_KEY='')
+    def test_large_drive_file_requires_confirmation_before_streaming(self):
+        def warning():
+            upstream = BytesIO(b'''
+                <form id="download-form" method="get" action="https://drive.usercontent.google.com/download">
+                  <input type="hidden" name="id" value="public-test-id">
+                  <input type="hidden" name="export" value="download">
+                  <input type="hidden" name="confirm" value="t">
+                  <input type="hidden" name="uuid" value="drive-confirmation-token">
+                </form>
+            ''')
+            upstream.status = 200
+            upstream.headers = Message()
+            upstream.headers['Content-Type'] = 'text/html'
+            return upstream
+
+        file = BytesIO(b'archive contents')
+        file.status = 200
+        file.headers = Message()
+        file.headers['Content-Type'] = 'application/octet-stream'
+        file.headers['Content-Disposition'] = 'attachment; filename="game.7z"'
+        Biblioteca.objects.create(usuario=self.owner, jogo=self.game)
+        self.client.force_authenticate(self.owner)
+        path = self.client.post(f'/api/jogos/{self.game.pk}/download/').json()['path']
+        self.client.force_authenticate(user=None)
+
+        with patch('games.drive_download.build_opener') as opener:
+            requests = opener.return_value.open
+            requests.side_effect = [warning(), warning(), file]
+            response = self.client.get(path)
+            self.assertContains(response, 'Confirmar e baixar pelo SpaceGames')
+            self.assertNotIn('Location', response)
+            self.assertEqual(requests.call_count, 1)
+
+            response = self.client.get(f'{path}&confirm_drive=1')
+            self.assertEqual(response['Content-Disposition'], 'attachment; filename="game.7z"')
+            self.assertEqual(b''.join(response.streaming_content), b'archive contents')
+            response.close()
+            self.assertEqual(
+                requests.call_args.args[0].full_url,
+                'https://drive.usercontent.google.com/download'
+                '?id=public-test-id&export=download&confirm=t&uuid=drive-confirmation-token&resourcekey=test-key',
+            )
+
+    @override_settings(GOOGLE_DRIVE_API_KEY='')
     def test_drive_html_is_not_served_as_a_game(self):
         upstream = BytesIO(b'<html>Download unavailable</html>')
         upstream.status = 200
