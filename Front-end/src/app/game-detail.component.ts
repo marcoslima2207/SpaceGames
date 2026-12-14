@@ -41,6 +41,9 @@ export class GameDetailComponent implements OnInit {
   readonly reviewError = signal(false);
   readonly reviewMessage = signal('');
   readonly downloading = signal(false);
+  readonly selectedVersion = signal<number | undefined>(undefined);
+  readonly selectedPart = signal(1);
+  readonly version = computed(() => this.game()?.versoes?.find(item => item.id === this.selectedVersion()));
   readonly savingReview = signal(false);
   readonly pending = signal<AccountAction | null>(null);
   readonly tab = signal<DetailTab>('about');
@@ -114,6 +117,8 @@ export class GameDetailComponent implements OnInit {
       this.loadError.set(this.retro ? game === null : !games);
       this.catalog.set(games ?? []);
       this.game.set(game ?? undefined);
+      this.selectedVersion.set(game?.versoes?.[0]?.id);
+      this.selectedPart.set(1);
       this.reviews.set(reviews ?? []);
       this.reviewError.set(!reviews);
       this.account.set(account);
@@ -155,7 +160,8 @@ export class GameDetailComponent implements OnInit {
     if (!current || this.downloading() || !this.requireSession()) return;
     this.downloading.set(true);
     this.message.set('');
-    this.gamesService.prepareDownload(current.id).subscribe({
+    const choice = this.version();
+    this.gamesService.prepareDownload(current.id, choice ? { version: choice.id, part: this.selectedPart() } : undefined).subscribe({
       next: ({ path }) => {
         if (this.game()?.id !== current.id) return;
         this.downloading.set(false);

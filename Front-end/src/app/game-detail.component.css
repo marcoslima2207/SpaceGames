@@ -372,3 +372,7 @@
   .game-page *, .game-page *::before, .game-page *::after { transition: none; }
   .game-cover:hover img, .game-cover:focus-visible img, .game-related-card:hover { transform: none; }
 }
+.game-version { display: grid; gap: .4rem; margin-bottom: 1rem; }
+.game-version label { display: grid; gap: .3rem; font-size: .85rem; }
+.game-version select { max-width: 100%; padding: .45rem; color: #17132a; }
+.game-version p { margin: 0; }

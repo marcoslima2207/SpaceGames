@@ -6,7 +6,7 @@
 } @else if (game(); as current) {
   <div class="game-page">
     <div class="game-ambient" aria-hidden="true">
-      <img [src]="imageUrl(current)" alt="" fetchpriority="low">
+      <img [src]="current.banner_retro || imageUrl(current)" alt="" fetchpriority="low">
     </div>
     <div class="game-shell">
       <nav class="game-crumb" aria-label="Localização">
@@ -37,6 +37,33 @@
           </div>
           <div class="game-purchase">
             <p class="game-price">{{ formatPrice(current) }}</p>
+            @if (current.versoes?.length) {
+              <div class="game-version">
+                <label>Versão
+                  <select [value]="selectedVersion()" (change)="selectedVersion.set(+$any($event.target).value); selectedPart.set(1)">
+                    @for (option of current.versoes; track option.id) {
+                      <option [value]="option.id">{{ option.nome_original }}</option>
+                    }
+                  </select>
+                </label>
+                @if (version(); as item) {
+                  @if (item.arquivos.length > 1) {
+                    <label>Arquivo
+                      <select [value]="selectedPart()" (change)="selectedPart.set(+$any($event.target).value)">
+                        @for (part of item.arquivos; track part.indice) {
+                          <option [value]="part.indice">{{ part.nome }}</option>
+                        }
+                      </select>
+                    </label>
+                    <p>Baixe todas as partes desta versão para a mesma pasta antes de extrair ou executar.</p>
+                  }
+                  @if (item.regiao || item.idioma || item.revisao) {
+                    <p>{{ item.regiao }} {{ item.idioma }} {{ item.revisao }}</p>
+                  }
+                  <a [href]="item.fonte_licenca" target="_blank" rel="noopener noreferrer">{{ item.licenca }}</a>
+                }
+              </div>
+            }
             <div class="game-actions">
               @if (owned()) {
                 @if (current.download_disponivel) {

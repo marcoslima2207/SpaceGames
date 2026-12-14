@@ -1,0 +1,113 @@
+from unittest.mock import patch
+
+from django.contrib.auth.models import User
+from django.http import FileResponse
+from django.test import TestCase
+from io import BytesIO
+from rest_framework.test import APIClient
+
+from .models import ArquivoRetroDrive, ArteRetroDrive, Biblioteca, ImportacaoRetro, Jogo, VersaoRetro
+from .retro_drive import PublicFolder, api_children
+from .retro_import import parse_filename, persist_inventory
+
+
+class RetroImportTest(TestCase):
+    root = 'test-folder'
+
+    def item(self, id, name, parts=('games', 'snes'), **kwargs):
+        return {
+            'id': id, 'name': name, 'mimeType': 'application/octet-stream', 'parts': parts,
+            'size': '41', 'md5Checksum': id, 'capabilities': {'canDownload': True},
+            'permissions': [{'type': 'anyone', 'role': 'reader'}], **kwargs,
+        }
+
+    def audit(self, items):
+        report = ImportacaoRetro.objects.create(raiz=self.root)
+        persist_inventory(report, items, [], True)
+        return report.resumo
+
+    def test_normalization_groups_versions_and_exact_cover_without_publishing(self):
+        items = [
+            self.item('us', 'A Game (USA) (Rev 1).sfc'),
+            self.item('br', 'A Game (Brazil) (Portuguese).sfc'),
+            self.item('cover', 'A Game.png', mimeType='image/png'),
+            self.item('other', 'A Game 2.png', mimeType='image/png'),
+            self.item('firmware', 'file.bin', ('onlinegames', 'bios')),
+            self.item('duplicates', 'A Game (USA) (Rev 1).sfc', ('games', 'snes', 'duplicate'), md5Checksum='us'),
+        ]
+        stats = self.audit(items)
+        self.assertEqual(stats['duplicados'], 1)
+        self.assertEqual(stats['bios'], 1)
+        self.assertEqual(stats['jogos'], 1)
+        self.assertEqual(stats['versoes'], 2)
+        game = Jogo.objects.get(retro_drive_key='super-nintendo:a-game')
+        self.assertFalse(game.publicado_retro)
+        self.assertEqual(set(game.versoes_retro.values_list('regiao', flat=True)), {'Brasil', 'Estados Unidos'})
+        self.assertEqual(ArteRetroDrive.objects.get(arquivo_id='cover').jogo, game)
+        self.assertIsNone(ArteRetroDrive.objects.get(arquivo_id='other').jogo)
+        self.assertFalse(ArteRetroDrive.objects.get(arquivo_id='cover').aprovado)
+        self.audit(items)
+        self.assertEqual(VersaoRetro.objects.count(), 2)
+        self.assertEqual(ArquivoRetroDrive.objects.count(), 6)
+
+    def test_missing_archive_parts_and_unverified_cue_are_ineligible(self):
+        self.audit([
+            self.item('one', 'Joined.7z.001'), self.item('three', 'Joined.7z.003'),
+            self.item('cue', 'Disc.cue', ('games', 'ps1')),
+            self.item('another', 'Other.7z.001'), self.item('more', 'Other.7z.002'),
+        ])
+        self.assertFalse(VersaoRetro.objects.get(jogo__titulo='Joined').disponivel)
+        self.assertFalse(VersaoRetro.objects.get(jogo__titulo='Disc').disponivel)
+        version = VersaoRetro.objects.get(jogo__titulo='Other')
+        self.assertTrue(version.disponivel)
+        self.assertFalse(version.integridade_confirmada)
+        self.assertIn('última parte', version.integridade)
+        self.assertEqual(parse_filename('Test.part02.rar').part, 2)
+
+    def test_approval_required_and_revoked_when_drive_file_changes_or_disappears(self):
+        entry = self.item('r1', 'Demo.sfc')
+        self.audit([entry])
+        version = VersaoRetro.objects.get()
+        game = version.jogo
+        game.licenca = 'CC0'
+        game.publicado_retro = True
+        game.save()
+        user = User.objects.create_user('player')
+        Biblioteca.objects.create(usuario=user, jogo=game)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        url = f'/api/jogos/{game.pk}/download/'
+        data = {'version': version.pk, 'part': 1}
+        self.assertEqual(client.post(url, data, format='json').status_code, 404)
+        version.status = 'approved'
+        version.licenca = 'CC0'
+        version.fonte_licenca = 'https://example.test/licenca'
+        version.full_clean()
+        version.save()
+        self.assertEqual(client.post(url, {'version': version.pk, 'part': 2}, format='json').status_code, 404)
+        detail = client.get(f'/api/retro/games/{game.slug_retro}/').data
+        self.assertTrue(detail['download_disponivel'])
+        self.assertEqual(detail['versoes'][0]['arquivos'][0]['nome'], 'Demo.sfc')
+        ticket = client.post(url, data, format='json')
+        self.assertEqual(ticket.status_code, 200)
+        with patch('games.services.drive_download', return_value=FileResponse(BytesIO(b'test'), as_attachment=True,
+                                                                                 filename='Demo.sfc')) as download:
+            response = client.get(ticket.data['path'])
+            self.assertEqual(b''.join(response.streaming_content), b'test')
+            self.assertIn('/file/d/r1/view', download.call_args.args[0].link_download)
+        self.assertEqual(user.downloads.count(), 1)
+        self.audit([{**entry, 'md5Checksum': 'different'}])
+        self.assertEqual(client.post(url, data, format='json').status_code, 404)
+        self.audit([])
+        self.assertFalse(ArquivoRetroDrive.objects.get(pk='r1').presente)
+
+    def test_public_markup_and_all_api_pages_are_read(self):
+        folder = PublicFolder()
+        folder.feed('<div class="flip-entries"><div class="flip-entry"><a href="https://drive.google.com/file/d/123/view">'
+                    '<div class="flip-entry-title">A &amp; B.gba</div></a></div></div>')
+        self.assertEqual(folder.entries, [{'id': '123', 'name': 'A & B.gba'}])
+        with patch('games.retro_drive.read_url', side_effect=[
+            b'{"files":[],"nextPageToken":"more"}', b'{"files":[{"id":"123"}]}',
+        ]) as fetch:
+            self.assertEqual(list(api_children('parent', api_key='test')), [{'id': '123'}])
+        self.assertIn('pageToken=more', fetch.call_args.args[0])

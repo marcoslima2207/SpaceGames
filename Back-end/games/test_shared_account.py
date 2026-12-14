@@ -12,7 +12,7 @@ from PIL import Image
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import AccountAvatar, Biblioteca, DownloadRegistro, Jogo, Plataforma
+from .models import AccountAvatar, ArquivoRetroDrive, Biblioteca, DownloadRegistro, Jogo, Plataforma
 
 
 class SharedAccountTests(APITestCase):
@@ -128,7 +128,7 @@ class SharedAccountTests(APITestCase):
         self.assertIsNotNone(AccountAvatar.objects.get(user=self.user).password_changed_at)
 
     @override_settings(GOOGLE_DRIVE_API_KEY='testing')
-    @patch('games.management.commands.sync_retro_drive.drive_children')
+    @patch('games.management.commands.sync_retro_library.api_children')
     def test_drive_import_is_a_dry_run_then_a_draft_and_is_idempotent(self, children):
         def folder(id, title):
             return {'id': id, 'name': title, 'mimeType': 'application/vnd.google-apps.folder'}
@@ -137,18 +137,19 @@ class SharedAccountTests(APITestCase):
             return {'id': id, 'name': title, 'mimeType': 'application/zip', 'size': size, 'md5Checksum': 'a'*32,
                     'capabilities': {'canDownload': True}}
 
-        children.side_effect = lambda id, key: {
+        children.side_effect = lambda id, key, token: {
             'test-root': [folder('games', 'games'), folder('bios', 'system')],
             'games': [folder('snes', 'SNES')],
-            'snes': [child('one', 'Game.zip'), child('two', 'Duplicate.zip'), child('zero', 'Empty.zip', '0')],
+            'snes': [child('one', 'Game.zip'), child('two', 'Z Duplicate.zip'), child('zero', 'Empty.zip', '0')],
             'bios': [child('firmware', 'BIOS.zip')],
         }[id]
         with patch.dict('os.environ', {'RETRO_DRIVE_FOLDER_ID': 'test-root'}):
             call_command('sync_retro_drive', stdout=StringIO(), stderr=StringIO())
-            self.assertFalse(Jogo.objects.filter(arquivo_drive_id='one').exists())
+            self.assertFalse(Jogo.objects.filter(retro_drive_key__isnull=False).exists())
             for _ in range(2):
                 call_command('sync_retro_drive', apply=True, stdout=StringIO(), stderr=StringIO())
-        self.assertEqual(Jogo.objects.filter(arquivo_drive_id__isnull=False).count(), 1)
-        imported = Jogo.objects.get(arquivo_drive_id='one')
+        self.assertEqual(Jogo.objects.filter(retro_drive_key='super-nintendo:game').count(), 1)
+        self.assertEqual(ArquivoRetroDrive.objects.get(pk='firmware').tipo, 'bios')
+        imported = Jogo.objects.get(retro_drive_key='super-nintendo:game')
         self.assertFalse(imported.publicado_retro)
         self.assertEqual(imported.plataforma, self.platform)

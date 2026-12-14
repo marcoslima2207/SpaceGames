@@ -27,6 +27,8 @@ export class RetroCatalogComponent implements OnInit {
   readonly popular = signal<Game[]>([]);
   readonly loading = signal(true);
   readonly error = signal(false);
+  readonly page = signal(1);
+  readonly total = signal(0);
   readonly slug = signal('');
   readonly platform = computed(() => this.platforms().find(platform => platform.slug === this.slug()));
   readonly featured = computed(() => this.games().filter(game => game.destaque).slice(0, 4));
@@ -36,6 +38,7 @@ export class RetroCatalogComponent implements OnInit {
   console = '';
   sort = '';
   category = '';
+  region = '';
 
   ngOnInit(): void {
     combineLatest([this.route.paramMap, this.route.queryParamMap]).pipe(
@@ -47,12 +50,15 @@ export class RetroCatalogComponent implements OnInit {
         this.query = query.get('q') || '';
         this.sort = query.get('sort') || '';
         this.category = query.get('category') || '';
+        this.region = query.get('region') || '';
+        this.page.set(Math.max(1, Number(query.get('page')) || 1));
         this.console = slug || query.get('platform') || '';
         const isEmulators = this.mode === 'emulators';
         return forkJoin({
           platforms: this.service.getPlatforms(),
-          games: isEmulators || this.mode === 'consoles' ? of([]) : this.service.getRetroGames({
-            q: this.query, platform: this.console, sort: this.sort, category: this.category
+          games: isEmulators || this.mode === 'consoles' ? of({ count: 0, results: [] }) : this.service.getRetroPage({
+            q: this.query, platform: this.console, sort: this.sort, category: this.category, region: this.region,
+            page: String(this.page())
           }),
           categories: this.mode === 'games' || this.mode === 'platform' || this.mode === 'home'
             ? this.service.getRetroCategories() : of([]),
@@ -65,17 +71,18 @@ export class RetroCatalogComponent implements OnInit {
       this.loading.set(false);
       this.error.set(!data);
       this.platforms.set(data?.platforms ?? []);
-      this.games.set(data?.games ?? []);
+      this.games.set(data?.games.results ?? []);
+      this.total.set(data?.games.count ?? 0);
       this.popular.set(data?.popular ?? []);
       this.categories.set(data?.categories ?? []);
       this.emulators.set(data?.emulators ?? []);
     });
   }
 
-  search(): void {
+  search(page = 1): void {
     void this.router.navigate(['/retro/games'], {
       queryParams: { q: this.query.trim() || null, platform: this.console || null, sort: this.sort || null,
-        category: this.category || null }
+        category: this.category || null, region: this.region.trim() || null, page: page === 1 ? null : page }
     });
   }
 }

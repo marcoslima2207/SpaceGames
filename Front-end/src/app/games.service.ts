@@ -31,6 +31,21 @@ export interface Game {
   requisitos_minimos?: string;
   requisitos_recomendados?: string;
   capturas_retro?: { url: string; alt: string }[];
+  versoes?: RetroVersion[];
+  banner_retro?: string | null;
+}
+
+export interface RetroVersion {
+  id: number;
+  nome_original: string;
+  regiao: string;
+  idioma: string;
+  revisao: string;
+  formato: string;
+  tamanho?: number;
+  licenca: string;
+  fonte_licenca: string;
+  arquivos: { indice: number; nome: string; tamanho?: number }[];
 }
 
 export interface Platform {
@@ -153,6 +168,10 @@ export class GamesService {
     return this.http.get<Game[]>(`${API_URL}/api/retro/games/`, { params: this.params(filters) });
   }
 
+  getRetroPage(filters: { q?: string; platform?: string; sort?: string; category?: string; region?: string; page: string }) {
+    return this.http.get<{ count: number; results: Game[] }>(`${API_URL}/api/retro/games/`, { params: this.params(filters) });
+  }
+
   getRetroGame(slug: string): Observable<Game> {
     return this.http.get<Game>(`${API_URL}/api/retro/games/${encodeURIComponent(slug)}/`);
   }
@@ -211,8 +230,8 @@ export class GamesService {
     }, { headers: this.authHeaders() });
   }
 
-  prepareDownload(gameId: number): Observable<{ path: string }> {
-    return this.http.post<{ path: string }>(API_URL + '/api/jogos/' + gameId + '/download/', {}, { headers: this.authHeaders() });
+  prepareDownload(gameId: number, selected?: { version: number; part: number }): Observable<{ path: string }> {
+    return this.http.post<{ path: string }>(API_URL + '/api/jogos/' + gameId + '/download/', selected || {}, { headers: this.authHeaders() });
   }
 
   removeFromCart(itemId: number): Observable<unknown> {

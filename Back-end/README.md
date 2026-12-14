@@ -186,10 +186,11 @@ Para recuperação de senha em produção, configure o SMTP no ambiente do Djang
 
 ## Catálogo Retro e Google Drive
 
-1. Configure `GOOGLE_DRIVE_API_KEY` e, se necessário, `RETRO_DRIVE_FOLDER_ID` no ambiente do Django.
-2. Rode `python manage.py sync_retro_drive` para listar candidatos e avisos. Acrescente `--apply` para salvar ou atualizar os rascunhos.
-3. Revise os rascunhos em **Administração → Jogos → Catálogo Retro**. Confirme a licença de distribuição e o acesso público ao arquivo, complete a descrição, as instruções e as capturas e marque **Publicado retro**.
+1. Ative a Google Drive API e configure `GOOGLE_DRIVE_API_KEY` e, se necessário, `RETRO_DRIVE_FOLDER_ID` no ambiente Django. Para listar metadados que exigem autenticação, use `RETRO_DRIVE_ACCESS_TOKEN` com um token OAuth de leitura no escopo `drive.metadata.readonly`. O token não é enviado ao Angular nem usado para transferir o conteúdo de arquivos privados.
+2. Rode `python manage.py sync_retro_library` para fazer a varredura com paginação e verificar erros. Acrescente `--apply` para salvar arquivos, rascunhos, versões e vínculos de artes. `--public-preview` lê o índice público do Drive sem credenciais. Nessa modalidade, campos que o índice não fornece, como tamanho e permissão de download, permanecem desconhecidos. Um inventário previamente coletado pode ser reaproveitado com `--inventory caminho.json --apply`.
+3. Em **Administração → Importações retro**, consulte estatísticas e solicitações. Para processar as solicitações do painel, execute `python manage.py sync_retro_library --run-queued` em um processo administrativo com as credenciais da etapa 1. A execução atualiza os contadores de pastas e arquivos, registra os erros e termina mesmo quando parte da árvore estiver indisponível.
+4. Em **Versões retro**, confirme a integridade de conjuntos multipartes e informe a licença e a URL da fonte. A aprovação exige arquivos públicos com download permitido e metadados suficientes para conferir alterações. Revise as artes separadamente em **Artes retro**. Depois complete a descrição, instruções e demais metadados em **Jogos** e marque **Publicado retro**.
 
-O importador lê metadados e associa capas pelo nome e pela plataforma. Registra os IDs de arquivos para evitar duplicações, sinaliza arquivos ausentes ou incompletos e retira de publicação um arquivo já importado quando seus metadados indicam uma alteração. O comando não importa a pasta `system` e não atesta licenças. Os arquivos permanecem no Drive.
+O importador vincula capas por título e plataforma e mantém versões da mesma obra juntas. O inventário inclui arquivos auxiliares de `system` e BIOS, que ficam no painel administrativo. Arquivos ausentes são marcados após uma listagem completa pela API. Se a origem ou a integridade de uma versão muda, sua aprovação é invalidada. A integração mantém os arquivos no Google Drive e o conteúdo só é solicitado durante um download aprovado.
 
 Execute `python manage.py test` para validar a API, a conta compartilhada, a recuperação de senha e o importador. No frontend, `npm run build -- --base-href /SpaceGames/` gera o pacote do GitHub Pages.

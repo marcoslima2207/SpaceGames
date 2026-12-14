@@ -1,4 +1,5 @@
 from io import BytesIO
+from urllib.parse import urlencode
 
 from PIL import Image, ImageOps
 from rest_framework import serializers
@@ -17,18 +18,66 @@ class JogoSerializer(serializers.ModelSerializer):
     plataforma_slug = serializers.CharField(source='plataforma.slug', read_only=True, default=None)
     plataforma_nome = serializers.CharField(source='plataforma.nome', read_only=True, default=None)
     slug_pc = serializers.SerializerMethodField()
+    versoes = serializers.SerializerMethodField()
+    banner_retro = serializers.SerializerMethodField()
 
     def get_slug_pc(self, obj):
         return f'{slugify(obj.titulo) or "jogo"}-{obj.pk}' if not obj.plataforma_id else None
 
     def get_download_disponivel(self, obj):
+        if obj.retro_drive_key:
+            return bool(self._versions(obj)) if self.context.get('retro_detail') else False
         return bool(obj.arquivo_instalacao or drive_file(obj.link_download))
+
+    def _versions(self, obj):
+        cache = getattr(self, '_version_cache', None)
+        if cache is None:
+            self._version_cache = cache = {}
+        if obj.pk in cache:
+            return cache[obj.pk]
+        result = []
+        versions = obj.versoes_retro.filter(status='approved', disponivel=True).prefetch_related('arquivos')
+        for version in versions:
+            files = sorted(version.arquivos.all(), key=lambda f: (f.nome, f.drive_id))
+            if not (version.licenca.strip() and version.fonte_licenca and files
+                    and (not version.integridade or version.integridade_confirmada)
+                    and all(f.presente and f.visibilidade_publica and f.pode_baixar for f in files)):
+                continue
+            result.append({
+                'id': version.pk, 'nome_original': version.nome_original, 'regiao': version.regiao,
+                'idioma': version.idioma, 'revisao': version.revisao, 'formato': version.formato,
+                'tamanho': version.tamanho, 'licenca': version.licenca, 'fonte_licenca': version.fonte_licenca,
+                'arquivos': [{'indice': index, 'nome': file.nome, 'tamanho': file.tamanho}
+                             for index, file in enumerate(files, 1)],
+            })
+        cache[obj.pk] = result
+        return result
+
+    def get_versoes(self, obj):
+        return self._versions(obj) if obj.retro_drive_key and self.context.get('retro_detail') else []
+
+    @staticmethod
+    def _drive_image(obj, kind, size):
+        if not obj.retro_drive_key:
+            return None
+        art = obj.artes_drive.filter(tipo=kind, aprovado=True, arquivo__presente=True, arquivo__visibilidade_publica=True
+                                     ).exclude(licenca='').exclude(fonte_licenca='').select_related('arquivo').first()
+        if not art:
+            return None
+        params = {'id': art.arquivo_id, 'sz': f'w{size}'}
+        if art.arquivo.resource_key:
+            params['resourcekey'] = art.arquivo.resource_key
+        return 'https://drive.google.com/thumbnail?' + urlencode(params)
+
+    def get_banner_retro(self, obj):
+        return self._drive_image(obj, 'banner', 1200) if self.context.get('retro_detail') else None
 
     def get_categoria_nome(self, obj):
         return obj.categoria.nome if obj.categoria else None
 
     def get_imagem_url_publica(self, obj):
-        imagem = obj.get_imagem_url()
+        imagem = obj.imagem_url or self._drive_image(obj, 'cover', 600) if not obj.imagem else None
+        imagem = imagem or obj.get_imagem_url()
         request = self.context.get('request')
         if request and imagem.startswith('/'):
             return request.build_absolute_uri(imagem)
@@ -36,7 +85,7 @@ class JogoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Jogo
-        exclude = ['arquivo_drive_id', 'arquivo_drive_md5']
+        exclude = ['arquivo_drive_id', 'arquivo_drive_md5', 'retro_drive_key']
         extra_kwargs = {
             'link_download': {'write_only': True},
             'arquivo_instalacao': {'write_only': True},

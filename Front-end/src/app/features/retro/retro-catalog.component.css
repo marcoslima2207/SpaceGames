@@ -20,3 +20,9 @@ a.retro-card { text-decoration: none; }
 .retro-card:hover, .retro-card:focus-visible { border-color: #51b4a5; }
 .retro-card img, .platform-cover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; }
 .platform-cover { max-width: 28rem; }
+.retro-skeleton, .retro-placeholder {
+  border-radius: .5rem;
+  aspect-ratio: 16 / 9;
+  background: repeating-linear-gradient(0deg, #0000 0 4px, #0002 4px 5px), linear-gradient(135deg, #2a2153, #184e59);
+}
+.retro-placeholder { display: grid; place-items: center; color: #d9fff6; font: 700 .75rem monospace; }

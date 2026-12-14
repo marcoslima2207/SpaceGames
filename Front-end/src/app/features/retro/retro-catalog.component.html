@@ -13,9 +13,15 @@
     <h1>{{ mode === 'consoles' ? 'Consoles' : mode === 'emulators' ? 'Central de emuladores' : mode === 'platform' ? (platform()?.nome || 'Console') : 'Jogos retrô' }}</h1>
     @if (platform()?.descricao) { <p>{{ platform()?.descricao }}</p> }
     @if (platform()?.imagem_url; as cover) { <img class="platform-cover" [src]="cover" alt=""> }
+    @if (platform()) {
+      <p>Alguns emuladores exigem arquivos auxiliares. Consulte o guia do emulador e use cópias de BIOS ou firmware obtidas legalmente.</p>
+    }
   }
   @if (loading()) {
     <p role="status">Carregando SpaceGames Retro…</p>
+    <div class="retro-grid" aria-hidden="true">
+      @for (slot of [1, 2, 3, 4]; track slot) { <div class="retro-skeleton"></div> }
+    </div>
   } @else if (error()) {
     <p role="alert">Não foi possível carregar esta área. Atualize a página para tentar novamente.</p>
   } @else {
@@ -66,6 +72,7 @@
             </select>
           </label>
         }
+        <label>Região <input type="search" name="region" [(ngModel)]="region" placeholder="Ex.: Brasil"></label>
         <button type="submit" class="secondary-button">Filtrar</button>
       </form>
     }
@@ -96,11 +103,22 @@
       <div class="retro-grid">
         @for (game of mode === 'home' ? games().slice(0, 8) : games(); track game.id) {
           <a class="retro-card" [routerLink]="gameRoute(game)">
-            <img sgImage [src]="imageUrl(game)" loading="lazy" alt="" width="340" height="200">
+            @if (imageUrl(game).includes('default_game.svg')) {
+              <span class="retro-placeholder" aria-hidden="true">SPACEGAMES RETRO</span>
+            } @else {
+              <img sgImage [src]="imageUrl(game)" loading="lazy" alt="" width="340" height="200">
+            }
             <strong>{{ game.titulo }}</strong><span>{{ game.plataforma_nome }}</span>
           </a>
         } @empty { <p>Nenhum jogo publicado nesta seleção.</p> }
       </div>
+      @if (mode !== 'home' && total() > 24) {
+        <nav class="retro-links" aria-label="Páginas do catálogo Retro">
+          <button type="button" class="secondary-button" [disabled]="page() <= 1" (click)="search(page() - 1)">Anterior</button>
+          <span>Página {{ page() }}</span>
+          <button type="button" class="secondary-button" [disabled]="page() * 24 >= total()" (click)="search(page() + 1)">Próxima</button>
+        </nav>
+      }
     }
   }
 </section>

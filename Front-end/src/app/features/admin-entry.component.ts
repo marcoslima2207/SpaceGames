@@ -9,6 +9,7 @@ import { API_URL } from '../api.config';
       <h1>Administração SpaceGames</h1>
       <p>Gerencie os catálogos, arquivos e licenças usando uma conta com permissão administrativa.</p>
       <a class="primary-button" [href]="adminUrl">Abrir painel Django</a>
+      <a class="secondary-button" [href]="adminUrl + 'games/importacaoretro/'">Importação do Google Drive</a>
     </section>
   `
 })

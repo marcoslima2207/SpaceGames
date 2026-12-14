@@ -22,6 +22,12 @@ def validate_retro_captures(captures):
             raise ValidationError('Cada captura precisa de uma URL HTTPS e um texto alternativo.')
         validate_url(capture['url'])
 
+
+RETRO_FORMATS = (
+    'ISO', 'CSO', 'CHD', 'PBP', 'BIN', 'CUE', 'IMG', 'ROM', 'NES', 'SFC', 'SMC', 'GB', 'GBC',
+    'GBA', 'NDS', 'ZIP', '7Z', 'RAR', 'MD', 'SMS', 'GG', 'PCE', 'WS', 'WSC',
+)
+
 class Cliente(models.Model):
     nome = models.CharField(max_length=100)
     cpf = models.CharField(max_length=11, unique=True)
@@ -91,10 +97,8 @@ class Jogo(models.Model):
     regiao = models.CharField(max_length=80, blank=True)
     idioma = models.CharField(max_length=80, blank=True)
     tamanho_bytes = models.PositiveBigIntegerField(null=True, blank=True)
-    formato = models.CharField(max_length=3, blank=True, choices=[
-        (value, value) for value in ('ISO', 'CSO', 'CHD', 'PBP', 'BIN', 'CUE', 'GBA', 'GBC', 'GB',
-                                     'NDS', 'SFC', 'NES', 'ZIP', '7Z')
-    ])
+    formato = models.CharField(max_length=3, blank=True, choices=[(value, value) for value in RETRO_FORMATS])
+    retro_drive_key = models.CharField(max_length=240, unique=True, null=True, blank=True, editable=False)
     requisitos_minimos = models.TextField(blank=True)
     requisitos_recomendados = models.TextField(blank=True)
     instrucoes = models.TextField(blank=True)
@@ -173,7 +177,10 @@ class Jogo(models.Model):
     def clean(self):
         from .drive_download import drive_file
         if self.plataforma_id and self.publicado_retro and not (
-            self.slug_retro and self.licenca.strip() and (self.arquivo_instalacao or drive_file(self.link_download))
+            self.slug_retro and self.licenca.strip() and (
+                self.arquivo_instalacao or (drive_file(self.link_download) and not self.retro_drive_key)
+                or (self.pk and self.versoes_retro.filter(status='approved', disponivel=True).exists())
+            )
         ):
             raise ValidationError('Para publicar um jogo retrô, informe o slug, a licença e um arquivo válido.')
 
@@ -420,6 +427,92 @@ class Emulador(models.Model):
 
     def __str__(self):
         return self.nome
+
+
+class ImportacaoRetro(models.Model):
+    raiz = models.CharField(max_length=160)
+    inicio = models.DateTimeField(auto_now_add=True)
+    fim = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=12, default='running')
+    pastas_lidas = models.PositiveIntegerField(default=0)
+    arquivos_lidos = models.PositiveIntegerField(default=0)
+    resumo = models.JSONField(default=dict, blank=True)
+    erros = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ['-inicio']
+
+
+class ArquivoRetroDrive(models.Model):
+    drive_id = models.CharField(max_length=160, primary_key=True)
+    raiz = models.CharField(max_length=160, db_index=True)
+    caminho = models.TextField()
+    nome = models.CharField(max_length=512)
+    mime = models.CharField(max_length=160, blank=True)
+    tamanho = models.PositiveBigIntegerField(null=True, blank=True)
+    checksum = models.CharField(max_length=64, blank=True)
+    modificado = models.CharField(max_length=40, blank=True)
+    resource_key = models.CharField(max_length=160, blank=True)
+    tipo = models.CharField(max_length=24)
+    plataforma = models.ForeignKey(Plataforma, null=True, blank=True, on_delete=models.SET_NULL)
+    visibilidade_publica = models.BooleanField(default=False)
+    pode_baixar = models.BooleanField(default=False)
+    presente = models.BooleanField(default=True)
+    visto_em = models.ForeignKey(ImportacaoRetro, null=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        ordering = ['caminho', 'nome']
+
+    def __str__(self):
+        return self.nome
+
+
+class VersaoRetro(models.Model):
+    jogo = models.ForeignKey(Jogo, on_delete=models.CASCADE, related_name='versoes_retro')
+    chave = models.CharField(max_length=64, unique=True)
+    nome_original = models.CharField(max_length=512)
+    regiao = models.CharField(max_length=80, blank=True)
+    idioma = models.CharField(max_length=80, blank=True)
+    revisao = models.CharField(max_length=80, blank=True)
+    formato = models.CharField(max_length=3, blank=True)
+    tamanho = models.PositiveBigIntegerField(null=True)
+    arquivos = models.ManyToManyField(ArquivoRetroDrive, related_name='versoes')
+    status = models.CharField(max_length=12, default='pending', choices=[
+        ('pending', 'Pendente'), ('approved', 'Aprovada'), ('rejected', 'Rejeitada'),
+    ])
+    licenca = models.CharField(max_length=240, blank=True)
+    fonte_licenca = models.URLField(blank=True)
+    disponivel = models.BooleanField(default=False)
+    integridade = models.CharField(max_length=130, blank=True)
+    integridade_confirmada = models.BooleanField(default=False)
+    assinatura = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        ordering = ['nome_original', 'pk']
+
+    def __str__(self):
+        return self.nome_original
+
+    def clean(self):
+        if self.status == 'approved' and not (
+            self.disponivel and self.licenca.strip() and self.fonte_licenca
+            and (not self.integridade or self.integridade_confirmada)
+        ):
+            raise ValidationError('A aprovação exige arquivos disponíveis, integridade verificada e uma licença com fonte verificável.')
+
+
+class ArteRetroDrive(models.Model):
+    arquivo = models.OneToOneField(ArquivoRetroDrive, on_delete=models.CASCADE)
+    jogo = models.ForeignKey(Jogo, null=True, blank=True, on_delete=models.SET_NULL, related_name='artes_drive')
+    tipo = models.CharField(max_length=24)
+    aprovado = models.BooleanField(default=False)
+    licenca = models.CharField(max_length=240, blank=True)
+    fonte_licenca = models.URLField(blank=True)
+
+    def clean(self):
+        if self.aprovado and not (self.arquivo.presente and self.arquivo.visibilidade_publica
+                                 and self.licenca.strip() and self.fonte_licenca):
+            raise ValidationError('A aprovação exige imagem pública, licença e uma fonte verificável.')
 
 
 class ExperienceAward(models.Model):

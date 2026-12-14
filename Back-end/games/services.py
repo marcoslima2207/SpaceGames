@@ -1,4 +1,6 @@
 from pathlib import Path
+from types import SimpleNamespace
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -7,23 +9,46 @@ from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 
-from .models import Biblioteca, Carrinho, DownloadRegistro, Favorito, Jogo
+from .models import Biblioteca, Carrinho, DownloadRegistro, Favorito, Jogo, VersaoRetro
 from .drive_download import drive_download, drive_file
 from .progression import award_xp
 
 
-def game_for_download(user, game_id):
+def game_for_download(user, game_id, version_id=None, part=None):
     game = get_object_or_404(Jogo.objects.publicos(), pk=game_id)
     if not Biblioteca.objects.filter(usuario=user, jogo=game).exists():
         raise PermissionDenied('Adicione o jogo à sua biblioteca para baixar.')
-    if not (game.arquivo_instalacao or drive_file(game.link_download)):
+    if game.retro_drive_key:
+        version_file(game, version_id, part)
+    elif version_id is not None or part is not None:
+        raise Http404('Versão indisponível.')
+    elif not (game.arquivo_instalacao or drive_file(game.link_download)):
         raise Http404('Este jogo ainda não possui arquivo disponível para download direto.')
     return game
 
 
-def download_game(user, game_id, *, confirmation_url=None, confirmed=False):
-    game = game_for_download(user, game_id)
-    if game.arquivo_instalacao:
+def version_file(game, version_id, part):
+    if type(version_id) is not int or version_id < 1 or type(part) is not int or part < 1:
+        raise Http404('Selecione uma versão e um arquivo disponível.')
+    version = get_object_or_404(VersaoRetro, jogo=game, pk=version_id, status='approved', disponivel=True)
+    if not version.licenca.strip() or not version.fonte_licenca or (
+        version.integridade and not version.integridade_confirmada
+    ):
+        raise Http404('A licença ou a integridade desta versão precisa de revisão.')
+    files = list(version.arquivos.order_by('nome', 'drive_id'))
+    if part > len(files) or not all(f.presente and f.visibilidade_publica and f.pode_baixar for f in files):
+        raise Http404('Esta versão não está disponível no Drive.')
+    return files[part - 1]
+
+
+def download_game(user, game_id, *, confirmation_url=None, confirmed=False, version_id=None, part=None):
+    game = game_for_download(user, game_id, version_id, part)
+    if game.retro_drive_key:
+        file = version_file(game, version_id, part)
+        query = '?' + urlencode({'resourcekey': file.resource_key}) if file.resource_key else ''
+        origin = SimpleNamespace(titulo=game.titulo, link_download=f'https://drive.google.com/file/d/{file.drive_id}/view{query}')
+        response = drive_download(origin, confirmation_url=confirmation_url, confirmed=confirmed)
+    elif game.arquivo_instalacao:
         try:
             installation = game.arquivo_instalacao.open('rb')
         except FileNotFoundError as error:

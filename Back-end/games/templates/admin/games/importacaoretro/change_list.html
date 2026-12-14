@@ -1,0 +1,25 @@
+{% extends "admin/change_list.html" %}
+{% load i18n %}
+{% block content %}
+<section class="module" aria-labelledby="retro-inventory-title">
+  <h2 id="retro-inventory-title">Inventário do Google Drive · SpaceGames Retro</h2>
+  <ul>
+    <li>{{ retro_stats.jogos }} jogos em {{ retro_stats.plataformas }} plataformas</li>
+    <li>{{ retro_stats.publicados }} publicados · {{ retro_stats.pendentes }} pendentes</li>
+    <li>{{ retro_stats.total }} arquivos · {{ retro_stats.artes }} imagens</li>
+    <li>{{ retro_stats.known_bytes|filesizeformat }} em arquivos com tamanho informado · {{ retro_stats.sem_tamanho }} sem tamanho informado</li>
+    <li>{{ retro_stats.sem_capa }} jogos sem capa aprovada · {{ retro_stats.incompletos }} versões com integridade pendente</li>
+    <li>{{ retro_stats.downloads }} downloads iniciados</li>
+    {% if retro_last %}<li>Última execução: {{ retro_last.inicio }} · {{ retro_last.pastas_lidas }} pastas · {{ retro_last.erros|length }} erros</li>{% endif %}
+  </ul>
+  {% if can_enqueue %}
+    <form action="{% url 'admin:retro_import_enqueue' %}" method="post">{% csrf_token %}
+      <button type="submit">Solicitar sincronização</button>
+    </form>
+  {% endif %}
+  <p><a href="{% url 'admin:games_arquivoretrodrive_changelist' %}">Arquivos e recursos</a> ·
+    <a href="{% url 'admin:games_versaoretro_changelist' %}">Versões e licenças</a> ·
+    <a href="{% url 'admin:games_arteretrodrive_changelist' %}">Revisar artes</a></p>
+</section>
+{{ block.super }}
+{% endblock %}

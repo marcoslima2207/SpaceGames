@@ -16,6 +16,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser, SAFE_METHODS
+from rest_framework.pagination import PageNumberPagination
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 
@@ -216,7 +217,6 @@ def downloads_api(request):
         if day is None:
             return Response({'detail': 'Informe a data no formato AAAA-MM-DD.'}, status=400)
         records = records.filter(data__date=day)
-    from rest_framework.pagination import PageNumberPagination
     pager = PageNumberPagination()
     pager.page_size = 30
     page = pager.paginate_queryset(records, request)
@@ -233,15 +233,24 @@ def downloads_api(request):
 def retro_catalog_api(request, slug=None):
     games = Jogo.objects.retro().select_related('categoria', 'plataforma')
     if slug:
-        return Response(JogoSerializer(get_object_or_404(games, slug_retro=slug), context={'request': request}).data)
+        return Response(JogoSerializer(get_object_or_404(games, slug_retro=slug),
+                                      context={'request': request, 'retro_detail': True}).data)
     games = _game_filter(games, request)
     if term := request.query_params.get('q', '').strip():
         games = games.filter(Q(titulo__icontains=term) | Q(descricao__icontains=term))
     if category := request.query_params.get('category'):
         games = games.filter(categoria__slug=category)
+    if region := request.query_params.get('region', '').strip()[:80]:
+        games = games.filter(Q(regiao__icontains=region) | Q(versoes_retro__status='approved',
+                                                           versoes_retro__regiao__icontains=region)).distinct()
     if request.query_params.get('sort') == 'popular':
         games = games.annotate(download_count=Count('downloadregistro')).order_by('-download_count', '-data_criacao')
-    return Response(JogoSerializer(games, many=True, context={'request': request}).data)
+    context = {'request': request}
+    if 'page' not in request.query_params:
+        return Response(JogoSerializer(games[:24], many=True, context=context).data)
+    pager = PageNumberPagination()
+    pager.page_size = 24
+    return pager.get_paginated_response(JogoSerializer(pager.paginate_queryset(games, request), many=True, context=context).data)
 
 
 @api_view(['GET'])
@@ -362,8 +371,10 @@ _DOWNLOAD_TICKET_SALT = 'spacegames.game-download'
 def download_game_api(request, jogo_id):
     if request.method == 'GET':
         return download_game(request.user, jogo_id)
-    game_for_download(request.user, jogo_id)
-    ticket = signing.dumps({'user': request.user.pk, 'game': jogo_id}, salt=_DOWNLOAD_TICKET_SALT)
+    version, part = request.data.get('version'), request.data.get('part')
+    game_for_download(request.user, jogo_id, version, part)
+    ticket = signing.dumps({'user': request.user.pk, 'game': jogo_id, 'version': version, 'part': part},
+                           salt=_DOWNLOAD_TICKET_SALT)
     path = reverse('download_game_file', kwargs={'jogo_id': jogo_id})
     response = Response({'path': f'{path}?ticket={ticket}'})
     response['Cache-Control'] = 'private, no-store'
@@ -385,6 +396,7 @@ def download_game_file(request, jogo_id):
         user, jogo_id,
         confirmation_url=f'?{confirmation_query}',
         confirmed=request.GET.get('confirm_drive') == '1',
+        version_id=ticket.get('version'), part=ticket.get('part'),
     )
 
 
