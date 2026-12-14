@@ -376,6 +376,31 @@ const albums: ReadonlyMap<string, GameplayAlbum> = new Map([
       { file: "06.webp", thumbnail: "06-thumb.webp", alt: "Cash usa uma parede como cobertura perto de um caçador" },
     ],
   }],
+  ["manhunt 2", {
+    folder: "manhunt-2",
+    source: "https://www.myabandonware.com/game/manhunt-2-e1d",
+    screenshots: [
+      { file: "01.webp", thumbnail: "01-thumb.webp", alt: "Danny explora uma passagem com grades no hospital" },
+      { file: "02.webp", thumbnail: "02-thumb.webp", alt: "Danny encontra um personagem perto de uma cadeira de rodas" },
+      { file: "03.webp", thumbnail: "03-thumb.webp", alt: "Travessia de um pátio com um caminhão verde" },
+      { file: "04.webp", thumbnail: "04-thumb.webp", alt: "Danny se aproxima da entrada iluminada de um prédio" },
+      { file: "05.webp", thumbnail: "05-thumb.webp", alt: "Exploração de um bar iluminado em vermelho" },
+      { file: "06.webp", thumbnail: "06-thumb.webp", alt: "Personagem observa a passagem a partir de uma esquina de tijolos" },
+      { file: "07.webp", thumbnail: "07-thumb.webp", alt: "Vista de um edifício pela mira de precisão" },
+    ],
+  }],
+  ["pro evolution soccer 2013", {
+    folder: "pro-evolution-soccer-2013",
+    source: "https://gamesdb.launchbox-app.com/games/details/11118-pes-2013-pro-evolution-soccer",
+    screenshots: [
+      { file: "01.webp", thumbnail: "01-thumb.webp", alt: "Jogadores posicionados no meio do campo para a saída de bola", source: "https://steamcommunity.com/sharedfiles/filedetails/?id=3758719922" },
+      { file: "02.webp", thumbnail: "02-thumb.webp", alt: "Partida entre Arsenal e Manchester City vista de cima" },
+      { file: "03.webp", thumbnail: "03-thumb.webp", alt: "Disputa pela bola próxima à lateral, com o minimapa visível" },
+      { file: "04.webp", thumbnail: "04-thumb.webp", alt: "Ataque perto da área em um estádio iluminado" },
+      { file: "05.webp", thumbnail: "05-thumb.webp", alt: "Partida vista pela câmera lateral, com jogadores espalhados pelo campo" },
+      { file: "06.webp", thumbnail: "06-thumb.webp", alt: "Jogador de uniforme verde em destaque no gramado", source: "https://steamcommunity.com/sharedfiles/filedetails/?id=169240214" },
+    ],
+  }],
 ]);
 
 export function findGameplayAlbum(title: string): GameplayAlbum | undefined {
