@@ -8,7 +8,10 @@
   padding: .65rem .9rem;
   border: 1px solid var(--panel-line, #747080);
   border-radius: .55rem;
+  color: inherit;
+  text-decoration: none;
 }
+.profile-tabs a:hover, .profile-tabs a:focus-visible { border-color: #c28ffc; }
 .profile-tabs a.selected {
   background: #6323a9;
   border-color: #a874e6;

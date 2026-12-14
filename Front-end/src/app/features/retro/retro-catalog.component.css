@@ -15,6 +15,8 @@
 .retro-grid, .console-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
 .console-strip { grid-auto-flow: column; grid-auto-columns: 10rem; grid-template-columns: none; overflow-x: auto; padding: .2rem .2rem .65rem; }
 .retro-card { border: 1px solid #697994; border-radius: .55rem; display: grid; gap: .45rem; align-content: start; padding: .85rem; }
+a.retro-card, .retro-card a, .retro-links > a:not([class]) { color: inherit; }
+a.retro-card { text-decoration: none; }
 .retro-card:hover, .retro-card:focus-visible { border-color: #51b4a5; }
 .retro-card img, .platform-cover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; }
 .platform-cover { max-width: 28rem; }
