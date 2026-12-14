@@ -2,6 +2,7 @@ from base64 import b64encode
 from urllib.parse import urlencode
 
 from django.contrib.auth.models import User
+from django.contrib.auth.forms import PasswordChangeForm
 from django.shortcuts import get_object_or_404
 from django.core import signing
 from django.http import HttpResponseForbidden
@@ -9,13 +10,20 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Count, Q
+from django.utils.dateparse import parse_date
 from rest_framework import status, viewsets
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser, SAFE_METHODS
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
 
-from .models import Jogo, Cliente, Venda, Carrinho, Biblioteca, Avaliacao, AccountAvatar
+from .account_security import issue_token, mark_password_change
+from .models import (
+    AccountAvatar, Avaliacao, Biblioteca, Carrinho, Categoria, Cliente, DownloadRegistro,
+    Emulador, Jogo, Plataforma, Venda,
+)
 from .serializers import (
     JogoSerializer,
     ClienteSerializer,
@@ -34,7 +42,7 @@ from .permissions import (
 
 
 class JogoViewSet(viewsets.ModelViewSet):
-    queryset = Jogo.objects.all()
+    queryset = Jogo.objects.pc().select_related('categoria')
     serializer_class = JogoSerializer
 
     def get_permissions(self):
@@ -65,7 +73,7 @@ def register_api(request):
             user = serializer.save()
     except IntegrityError:
         return Response({'detail': 'Este usuário já existe.'}, status=status.HTTP_400_BAD_REQUEST)
-    refresh = RefreshToken.for_user(user)
+    refresh = issue_token(user)
     return Response({'access': str(refresh.access_token), 'refresh': str(refresh)}, status=status.HTTP_201_CREATED)
 
 
@@ -101,19 +109,165 @@ def account_summary(request):
                     avatar.pilot = ''
                     avatar.save(update_fields=['pilot'])
                 elif avatar:
-                    avatar.delete()
+                    avatar.image = b''
+                    avatar.pilot = ''
+                    avatar.save(update_fields=['image', 'pilot'])
+            profile_fields = {key: changes[key] for key in ('bio', 'banner') if key in changes}
+            if changes['remove_banner']:
+                profile_fields['banner'] = b''
+            if profile_fields:
+                AccountAvatar.objects.update_or_create(user=user, defaults=profile_fields)
 
     account = _account_data(request)
     avatar = AccountAvatar.objects.filter(user=request.user).first()
     account['user']['pilot'] = PILOTS.get(avatar.pilot) if avatar else None
+    account['user']['bio'] = avatar.bio if avatar else ''
+    account['user']['banner_url'] = _image_url(avatar.banner) if avatar else None
     account['user']['avatar_url'] = (
-        'data:image/webp;base64,' + b64encode(avatar.image).decode('ascii')
+        _image_url(avatar.image)
         if avatar and avatar.image and not account['user']['pilot'] else None
     )
     account['pilots'] = PILOT_CATALOG
+    account['total_downloads'] = request.user.downloads.count()
+    account['activities'] = _activities(request.user)
     response = Response(account)
     response['Cache-Control'] = 'private, no-store'
     return response
+
+
+def _image_url(content):
+    return 'data:image/webp;base64,' + b64encode(content).decode('ascii') if content else None
+
+
+@api_view(['POST'])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def logout_api(request):
+    token = request.data.get('refresh')
+    if isinstance(token, str):
+        try:
+            RefreshToken(token).blacklist()
+        except TokenError:
+            pass
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def change_password_api(request):
+    with transaction.atomic():
+        user = User.objects.select_for_update().get(pk=request.user.pk)
+        form = PasswordChangeForm(user, request.data)
+        if not form.is_valid():
+            return Response(form.errors, status=status.HTTP_400_BAD_REQUEST)
+        form.save()
+        mark_password_change(user)
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _activities(user):
+    activity = []
+    for kind, records, field in (
+        ('library', user.biblioteca.select_related('jogo').all(), 'data_compra'),
+        ('favorite', user.favoritos.select_related('jogo').all(), 'data_adicionado'),
+        ('review', user.avaliacoes.select_related('jogo').all(), 'data_criacao'),
+        ('download', user.downloads.all(), 'data'),
+    ):
+        activity.extend({
+            'type': kind,
+            'title': item.titulo if kind == 'download' else item.jogo.titulo,
+            'date': getattr(item, field),
+        } for item in records[:20])
+    return sorted(activity, key=lambda item: item['date'], reverse=True)[:20]
+
+
+def _game_filter(queryset, request):
+    area = request.query_params.get('area')
+    if area == 'pc':
+        queryset = queryset.pc()
+    elif area == 'retro':
+        queryset = queryset.retro()
+    platform = request.query_params.get('platform')
+    if platform:
+        queryset = queryset.filter(plataforma__slug=platform)
+    return queryset
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def favorites_api(request):
+    games = Jogo.objects.publicos().filter(favoritos__usuario=request.user).select_related('categoria', 'plataforma')
+    return Response(JogoSerializer(_game_filter(games, request), many=True, context={'request': request}).data,
+                    headers={'Cache-Control': 'private, no-store'})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def downloads_api(request):
+    records = request.user.downloads.select_related('jogo', 'plataforma')
+    for field, parameter in (('area', 'area'), ('plataforma__slug', 'platform')):
+        if value := request.query_params.get(parameter):
+            records = records.filter(**{field: value})
+    if value := request.query_params.get('date'):
+        try:
+            day = parse_date(value)
+        except ValueError:
+            day = None
+        if day is None:
+            return Response({'detail': 'Informe a data no formato AAAA-MM-DD.'}, status=400)
+        records = records.filter(data__date=day)
+    from rest_framework.pagination import PageNumberPagination
+    pager = PageNumberPagination()
+    pager.page_size = 30
+    page = pager.paginate_queryset(records, request)
+    response = pager.get_paginated_response([{
+        'id': record.id, 'game_id': record.jogo_id, 'title': record.titulo, 'area': record.area,
+        'platform': record.plataforma.nome if record.plataforma else None, 'date': record.data,
+    } for record in page])
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def retro_catalog_api(request, slug=None):
+    games = Jogo.objects.retro().select_related('categoria', 'plataforma')
+    if slug:
+        return Response(JogoSerializer(get_object_or_404(games, slug_retro=slug), context={'request': request}).data)
+    games = _game_filter(games, request)
+    if term := request.query_params.get('q', '').strip():
+        games = games.filter(Q(titulo__icontains=term) | Q(descricao__icontains=term))
+    if category := request.query_params.get('category'):
+        games = games.filter(categoria__slug=category)
+    if request.query_params.get('sort') == 'popular':
+        games = games.annotate(download_count=Count('downloadregistro')).order_by('-download_count', '-data_criacao')
+    return Response(JogoSerializer(games, many=True, context={'request': request}).data)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def platforms_api(request):
+    platforms = Plataforma.objects.annotate(total=Count('jogos', filter=Q(jogos__in=Jogo.objects.retro())))
+    return Response(list(platforms.values('nome', 'slug', 'descricao', 'imagem_url', 'total')))
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def retro_categories_api(request):
+    categories = Categoria.objects.filter(jogos__in=Jogo.objects.retro()).distinct()
+    return Response(list(categories.values('nome', 'slug')))
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def emulators_api(request):
+    emulators = Emulador.objects.prefetch_related('plataformas')
+    if platform := request.query_params.get('platform'):
+        emulators = emulators.filter(plataformas__slug=platform)
+    return Response([{
+        'nome': emulator.nome, 'site': emulator.site, 'guia': emulator.guia, 'sistemas': emulator.sistemas,
+        'plataformas': [platform.nome for platform in emulator.plataformas.all()],
+    } for emulator in emulators])
 
 
 @api_view(['POST'])
@@ -124,9 +278,10 @@ def claim_mission_api(request):
 
 
 def _account_data(request):
-    favorite_games = Jogo.objects.filter(favoritos__usuario=request.user).distinct()
-    library_games = Jogo.objects.filter(biblioteca__usuario=request.user).distinct()
-    cart_items = Carrinho.objects.filter(usuario=request.user).select_related('jogo')
+    games = Jogo.objects.publicos().select_related('categoria', 'plataforma')
+    favorite_games = games.filter(favoritos__usuario=request.user)
+    library_games = games.filter(biblioteca__usuario=request.user)
+    cart_items = Carrinho.objects.filter(usuario=request.user, jogo__in=games).select_related('jogo', 'jogo__plataforma')
     return {
         'user': {
             'username': request.user.username,
@@ -153,7 +308,7 @@ def _auth_game_response(request, message):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def toggle_favorite_api(request, jogo_id):
-    jogo = get_object_or_404(Jogo, id=jogo_id)
+    jogo = get_object_or_404(Jogo.objects.publicos(), id=jogo_id)
     created = toggle_favorite(request.user, jogo)
     return _auth_game_response(request, 'Jogo favoritado.' if created else 'Jogo removido dos favoritos.')
 
@@ -161,7 +316,7 @@ def toggle_favorite_api(request, jogo_id):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def add_cart_api(request, jogo_id):
-    jogo = get_object_or_404(Jogo, id=jogo_id)
+    jogo = get_object_or_404(Jogo.objects.publicos(), id=jogo_id)
     if Biblioteca.objects.filter(usuario=request.user, jogo=jogo).exists():
         return Response({'detail': 'Você já possui este jogo na biblioteca.'}, status=status.HTTP_400_BAD_REQUEST)
     Carrinho.objects.get_or_create(usuario=request.user, jogo=jogo, defaults={'quantidade': 1})
@@ -179,7 +334,7 @@ def remove_cart_api(request, item_id):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def add_free_game_api(request, jogo_id):
-    jogo = get_object_or_404(Jogo, id=jogo_id, gratuito=True)
+    jogo = get_object_or_404(Jogo.objects.publicos(), id=jogo_id, gratuito=True)
     acquire_game(request.user, jogo)
     return _auth_game_response(request, 'Jogo gratuito adicionado à biblioteca.')
 
@@ -240,7 +395,7 @@ def expired_download_response():
 @api_view(['GET', 'POST'])
 @permission_classes([AllowAny])
 def reviews_api(request, jogo_id):
-    jogo = get_object_or_404(Jogo, id=jogo_id)
+    jogo = get_object_or_404(Jogo.objects.publicos(), id=jogo_id)
     if request.method == 'GET':
         reviews = Avaliacao.objects.filter(jogo=jogo).select_related('usuario')
         return Response(AvaliacaoSerializer(reviews, many=True).data)

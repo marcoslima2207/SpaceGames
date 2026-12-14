@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { API_URL } from './api.config';
 
@@ -18,6 +18,55 @@ export interface Game {
   avaliacao?: number | string;
   ano_lancamento?: number;
   download_disponivel?: boolean;
+  plataforma_slug?: string | null;
+  plataforma_nome?: string | null;
+  slug_retro?: string | null;
+  slug_pc?: string | null;
+  licenca?: string;
+  regiao?: string;
+  idioma?: string;
+  formato?: string;
+  tamanho_bytes?: number | null;
+  instrucoes?: string;
+  requisitos_minimos?: string;
+  requisitos_recomendados?: string;
+  capturas_retro?: { url: string; alt: string }[];
+}
+
+export interface Platform {
+  nome: string;
+  slug: string;
+  descricao: string;
+  imagem_url: string;
+  total: number;
+}
+
+export interface Emulator {
+  nome: string;
+  site: string;
+  guia: string;
+  sistemas: string;
+  plataformas: string[];
+}
+
+export interface DownloadEntry {
+  id: number;
+  game_id: number | null;
+  title: string;
+  area: 'pc' | 'retro';
+  platform: string | null;
+  date: string;
+}
+
+export interface CollectionFilters {
+  area: string;
+  platform: string;
+  date: string;
+}
+
+export function gameRoute(game: Game): (string | number)[] {
+  return game.plataforma_slug && game.slug_retro ? ['/retro/game', game.slug_retro]
+    : game.slug_pc ? ['/pc/game', game.slug_pc] : ['/jogo', game.id];
 }
 
 export interface Pilot {
@@ -45,9 +94,13 @@ export interface AccountSummary {
     date_joined: string;
     avatar_url?: string | null;
     pilot?: Pilot | null;
+    bio?: string;
+    banner_url?: string | null;
   };
   progress: PlayerProgress;
   pilots?: Pilot[];
+  total_downloads?: number;
+  activities?: { type: 'library' | 'favorite' | 'review' | 'download'; title: string; date: string }[];
   favoritos: Game[];
   biblioteca: Game[];
   carrinho: { id: number; jogo: Game; quantidade: number; subtotal: number | string }[];
@@ -79,12 +132,57 @@ export class GamesService {
     });
   }
 
-  updateAccount(name: string, avatar: File | null, removeAvatar: boolean): Observable<AccountSummary> {
+  updateAccount(name: string, avatar: File | null, removeAvatar: boolean, bio: string, banner: File | null, removeBanner: boolean): Observable<AccountSummary> {
     const data = new FormData();
     data.set('first_name', name);
     if (avatar) data.set('avatar', avatar);
     if (removeAvatar) data.set('remove_avatar', 'true');
+    data.set('bio', bio);
+    if (banner) data.set('banner', banner);
+    if (removeBanner) data.set('remove_banner', 'true');
     return this.http.patch<AccountSummary>(`${API_URL}/api/auth/me/`, data, { headers: this.authHeaders() });
+  }
+
+  changePassword(oldPassword: string, password: string, confirmation: string): Observable<void> {
+    return this.http.post<void>(`${API_URL}/api/auth/password/`, {
+      old_password: oldPassword, new_password1: password, new_password2: confirmation
+    });
+  }
+
+  getRetroGames(filters: { q?: string; platform?: string; sort?: string; category?: string } = {}): Observable<Game[]> {
+    return this.http.get<Game[]>(`${API_URL}/api/retro/games/`, { params: this.params(filters) });
+  }
+
+  getRetroGame(slug: string): Observable<Game> {
+    return this.http.get<Game>(`${API_URL}/api/retro/games/${encodeURIComponent(slug)}/`);
+  }
+
+  getPlatforms(): Observable<Platform[]> {
+    return this.http.get<Platform[]>(`${API_URL}/api/retro/platforms/`);
+  }
+
+  getRetroCategories(): Observable<{ nome: string; slug: string }[]> {
+    return this.http.get<{ nome: string; slug: string }[]>(`${API_URL}/api/retro/categories/`);
+  }
+
+  getEmulators(platform = ''): Observable<Emulator[]> {
+    return this.http.get<Emulator[]>(`${API_URL}/api/retro/emulators/`, { params: this.params({ platform }) });
+  }
+
+  getFavorites(filters: CollectionFilters): Observable<Game[]> {
+    return this.http.get<Game[]>(`${API_URL}/api/favorites/`, { params: this.params({ ...filters, date: '' }) });
+  }
+
+  getDownloads(filters: CollectionFilters, page: number): Observable<{ count: number; results: DownloadEntry[] }> {
+    return this.http.get<{ count: number; results: DownloadEntry[] }>(`${API_URL}/api/downloads/`, {
+      params: this.params({ ...filters, page: String(page) })
+    });
+  }
+
+  private params(filters: Record<string, string | undefined>): HttpParams {
+    return new HttpParams({ fromObject: Object.fromEntries(
+      Object.entries(filters).filter((entry): entry is [string, string] => Boolean(entry[1]))
+    ) });
   }
 
   equipPilot(pilotId: string): Observable<AccountSummary> {

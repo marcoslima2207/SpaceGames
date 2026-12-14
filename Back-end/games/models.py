@@ -7,6 +7,20 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.templatetags.static import static
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
+
+
+def validate_retro_captures(captures):
+    if not isinstance(captures, list) or len(captures) > 7:
+        raise ValidationError('Informe até sete capturas como uma lista.')
+    validate_url = URLValidator(schemes=['https'])
+    for capture in captures:
+        if not isinstance(capture, dict) or not isinstance(capture.get('url'), str) or not (
+            isinstance(capture.get('alt'), str) and 0 < len(capture['alt'].strip()) <= 160
+        ):
+            raise ValidationError('Cada captura precisa de uma URL HTTPS e um texto alternativo.')
+        validate_url(capture['url'])
 
 class Cliente(models.Model):
     nome = models.CharField(max_length=100)
@@ -43,9 +57,51 @@ class Categoria(models.Model):
         super().save(*args, **kwargs)
 
 
+class Plataforma(models.Model):
+    nome = models.CharField(max_length=80, unique=True)
+    slug = models.SlugField(unique=True)
+    descricao = models.TextField(blank=True)
+    imagem_url = models.URLField(blank=True)
+
+    class Meta:
+        ordering = ['nome']
+
+    def __str__(self):
+        return self.nome
+
+
+class JogoQuerySet(models.QuerySet):
+    def pc(self):
+        return self.filter(plataforma__isnull=True)
+
+    def retro(self):
+        return self.filter(plataforma__isnull=False, publicado_retro=True, slug_retro__isnull=False).exclude(licenca='')
+
+    def publicos(self):
+        return self.pc() | self.retro()
+
+
 class Jogo(models.Model):
     """Tabela principal de jogos"""
     titulo = models.CharField(max_length=200, verbose_name='Título')
+    plataforma = models.ForeignKey(Plataforma, null=True, blank=True, on_delete=models.PROTECT, related_name='jogos')
+    slug_retro = models.SlugField(max_length=200, unique=True, null=True, blank=True)
+    publicado_retro = models.BooleanField(default=False)
+    licenca = models.CharField(max_length=240, blank=True)
+    regiao = models.CharField(max_length=80, blank=True)
+    idioma = models.CharField(max_length=80, blank=True)
+    tamanho_bytes = models.PositiveBigIntegerField(null=True, blank=True)
+    formato = models.CharField(max_length=3, blank=True, choices=[
+        (value, value) for value in ('ISO', 'CSO', 'CHD', 'PBP', 'BIN', 'CUE', 'GBA', 'GBC', 'GB',
+                                     'NDS', 'SFC', 'NES', 'ZIP', '7Z')
+    ])
+    requisitos_minimos = models.TextField(blank=True)
+    requisitos_recomendados = models.TextField(blank=True)
+    instrucoes = models.TextField(blank=True)
+    capturas_retro = models.JSONField(default=list, blank=True, validators=[validate_retro_captures])
+    arquivo_drive_id = models.CharField(max_length=160, unique=True, null=True, blank=True, editable=False)
+    arquivo_drive_md5 = models.CharField(max_length=32, blank=True, editable=False)
+    objects = JogoQuerySet.as_manager()
     descricao = models.TextField(verbose_name='Descrição')
     preco = models.DecimalField(
         max_digits=8, decimal_places=2,
@@ -113,6 +169,13 @@ class Jogo(models.Model):
 
     def __str__(self):
         return self.titulo
+
+    def clean(self):
+        from .drive_download import drive_file
+        if self.plataforma_id and self.publicado_retro and not (
+            self.slug_retro and self.licenca.strip() and (self.arquivo_instalacao or drive_file(self.link_download))
+        ):
+            raise ValidationError('Para publicar um jogo retrô, informe o slug, a licença e um arquivo válido.')
 
     def get_imagem_url(self):
         """Retorna URL da imagem (arquivo ou URL externa)"""
@@ -327,6 +390,36 @@ class AccountAvatar(models.Model):
     image = models.BinaryField()
 
     pilot = models.SlugField(max_length=32, blank=True)
+    banner = models.BinaryField(blank=True, default=bytes)
+    bio = models.CharField(max_length=500, blank=True)
+    password_changed_at = models.DateTimeField(null=True, blank=True)
+
+
+class DownloadRegistro(models.Model):
+    usuario = models.ForeignKey(User, on_delete=models.CASCADE, related_name='downloads')
+    jogo = models.ForeignKey(Jogo, on_delete=models.SET_NULL, null=True)
+    titulo = models.CharField(max_length=200)
+    plataforma = models.ForeignKey(Plataforma, on_delete=models.SET_NULL, null=True)
+    area = models.CharField(max_length=5)
+    data = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-data', '-id']
+        indexes = [models.Index(fields=['usuario', '-data'])]
+
+
+class Emulador(models.Model):
+    nome = models.CharField(max_length=60, unique=True)
+    site = models.URLField()
+    guia = models.URLField()
+    sistemas = models.CharField(max_length=120)
+    plataformas = models.ManyToManyField(Plataforma, blank=True)
+
+    class Meta:
+        ordering = ['nome']
+
+    def __str__(self):
+        return self.nome
 
 
 class ExperienceAward(models.Model):

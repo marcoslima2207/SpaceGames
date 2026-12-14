@@ -44,4 +44,10 @@ export class AuthSessionService {
     localStorage.removeItem('spacegames_refresh');
     void this.router.navigateByUrl('/login');
   }
+
+  logout(): void {
+    const refresh = localStorage.getItem('spacegames_refresh');
+    this.expireSession();
+    if (refresh) this.http.post(`${API_URL}/api/auth/logout/`, { refresh }).subscribe({ error: () => {} });
+  }
 }

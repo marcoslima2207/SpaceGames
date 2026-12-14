@@ -9,14 +9,14 @@
   } @else {
     <sg-space-sky />
   }
-<section class="account-page"><div class="account-heading"><div><p class="eyebrow dark">SPACEGAMES / {{ mode | uppercase }}</p><h1>{{ title }}</h1><p>{{ description }}</p></div><a routerLink="/" class="secondary-button">Explorar jogos <span>→</span></a></div>
+<section class="account-page"><div class="account-heading"><div><p class="eyebrow dark">SPACEGAMES / {{ mode | uppercase }}</p><h1>{{ title }}</h1><p>{{ description }}</p></div><a [routerLink]="area === 'retro' ? '/retro/games' : '/pc/games'" class="secondary-button">Explorar jogos <span>→</span></a></div>
 @if (message()) {<p class="form-notice" role="status">{{ message() }}</p>}
 @if (!authenticated()) {
   <div class="empty-state compact">
     <ng-container [ngTemplateOutlet]="accountRocket" />
     <h2>Entre para acessar sua conta</h2>
     <p>Seu histórico, favoritos e carrinho ficam guardados aqui.</p>
-    <a routerLink="/login" class="primary-button">Entrar na conta</a>
+    <a routerLink="/login" [queryParams]="{ next: currentUrl }" class="primary-button">Entrar na conta</a>
   </div>
 } @else if (accountLoading() && !account()) {
   <div class="empty-state compact" role="status">
@@ -29,6 +29,18 @@
     <button type="button" class="secondary-button" (click)="loadAccount()">Tentar novamente</button>
   </div>
 } @else if (mode === 'perfil' && account(); as profile) {
+  <nav class="profile-tabs" aria-label="Seções do perfil">
+    @for (item of tabs; track item.path) {
+      <a [routerLink]="item.path" routerLinkActive="selected" [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page">{{ item.label }}</a>
+    }
+  </nav>
+  @if (tab === 'pc' || tab === 'retro' || tab === 'favorites' || tab === 'downloads') {
+    <sg-profile-collection [mode]="tab" [library]="profile.biblioteca" [fixedArea]="area" />
+  } @else {
+  @if (profile.user.banner_url; as banner) {
+    <img class="account-banner" [src]="banner" alt="" width="1440" height="480">
+  }
   <div class="profile-overview">
     <section class="profile-card" aria-labelledby="profile-name">
       <span class="profile-avatar" aria-hidden="true">
@@ -41,6 +53,7 @@
         <p>&#64;{{ profile.user.username }}</p>
         @if (profile.user.email) { <p>{{ profile.user.email }}</p> }
         <p>Na SpaceGames desde {{ profile.user.date_joined | date:'dd/MM/yyyy' }}</p>
+        @if (profile.user.bio) { <p class="account-bio">{{ profile.user.bio }}</p> }
         @if (!editingProfile()) {
           <button type="button" class="secondary-button" [disabled]="!!equippingPilot()" (click)="editProfile()">Editar perfil</button>
         }
@@ -63,6 +76,19 @@
       <h2 id="profile-edit-title">Editar perfil</h2>
       <label for="profile-display-name">Nome de exibição</label>
       <input id="profile-display-name" name="first_name" [(ngModel)]="profileName" maxlength="150" [disabled]="savingProfile()">
+      <label for="profile-bio">Biografia</label>
+      <textarea id="profile-bio" name="bio" [(ngModel)]="profileBio" maxlength="500" [disabled]="savingProfile()" rows="4"></textarea>
+      <label for="profile-banner">Banner</label>
+      <input id="profile-banner" type="file" accept="image/jpeg,image/png,image/webp"
+        (change)="selectBanner($event)" [disabled]="savingProfile()">
+      @if (bannerFile(); as banner) {
+        <p>Banner selecionado: {{ banner.name }}</p>
+        <button type="button" class="secondary-button" (click)="bannerFile.set(null)">Descartar seleção</button>
+      } @else if (profile.user.banner_url) {
+        <button type="button" class="secondary-button" (click)="removeBanner.set(!removeBanner())">
+          {{ removeBanner() ? 'Manter banner atual' : 'Remover banner ao salvar' }}
+        </button>
+      }
       <label for="profile-photo">Foto do perfil</label>
       <input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp"
         aria-describedby="profile-photo-help" (change)="selectAvatar($event)" [disabled]="savingProfile()">
@@ -87,6 +113,33 @@
       </div>
     </form>
   }
+  @if (tab === 'settings') {
+    <form class="profile-edit" aria-labelledby="password-title" (ngSubmit)="changePassword()" #passwordForm="ngForm">
+      <h2 id="password-title">Alterar senha</h2>
+      <label for="old-password">Senha atual</label>
+      <input id="old-password" type="password" name="oldPassword" autocomplete="current-password" [(ngModel)]="oldPassword" required>
+      <label for="new-password">Nova senha</label>
+      <input id="new-password" type="password" name="newPassword" autocomplete="new-password" [(ngModel)]="newPassword" minlength="8" required>
+      <label for="confirm-password">Confirmar nova senha</label>
+      <input id="confirm-password" type="password" name="confirmPassword" autocomplete="new-password" [(ngModel)]="confirmPassword" required>
+      @if (passwordError()) { <p role="alert">{{ passwordError() }}</p> }
+      <button class="primary-button" type="submit" [disabled]="passwordForm.invalid || changingPassword()">Alterar senha e entrar novamente</button>
+    </form>
+  }
+  @if (tab === 'overview') {
+  <nav class="profile-shortcuts" aria-label="Totais da conta">
+    <a routerLink="/profile/pc"><strong>{{ profile.biblioteca.length }}</strong><span>Jogos na biblioteca</span></a>
+    <a routerLink="/profile/favorites"><strong>{{ profile.favoritos.length }}</strong><span>Jogos favoritos</span></a>
+    <a routerLink="/profile/downloads"><strong>{{ profile.total_downloads ?? 0 }}</strong><span>Downloads iniciados</span></a>
+  </nav>
+  <section class="profile-edit" aria-labelledby="profile-activities">
+    <h2 id="profile-activities">Atividade recente</h2>
+    @for (activity of profile.activities ?? []; track $index) {
+      <p>{{ activityLabels[activity.type] }} · {{ activity.title }} · {{ activity.date | date:'dd/MM/yyyy HH:mm' }}</p>
+    } @empty {
+      <p>Sua atividade aparecerá quando você usar a biblioteca, favoritos, avaliações ou downloads.</p>
+    }
+  </section>
   @if (profile.progress && profile.pilots; as pilots) {
     <section class="profile-pilots" aria-labelledby="pilot-title">
       <header>
@@ -121,14 +174,11 @@
       </ul>
     </section>
   }
-  <nav class="profile-shortcuts" aria-label="Atalhos da conta">
-    <a routerLink="/biblioteca"><strong>{{ profile.biblioteca.length }}</strong><span>Jogos na biblioteca</span><span aria-hidden="true">→</span></a>
-    <a routerLink="/favoritos"><strong>{{ profile.favoritos.length }}</strong><span>Jogos favoritos</span><span aria-hidden="true">→</span></a>
-    <a routerLink="/carrinho"><strong>{{ profile.carrinho.length }}</strong><span>Jogos no carrinho</span><span aria-hidden="true">→</span></a>
-  </nav>
+  }
+  }
 }
 @else if (mode === 'carrinho' && account(); as cart) { @if (cart.carrinho.length) {<div class="cart-list">@for (item of cart.carrinho; track item.id) {<article class="cart-item"><img sgImage decoding="async" loading="lazy" width="600" height="800" [src]="imageUrl(item.jogo)" [alt]="item.jogo.titulo"><div><p>{{ item.jogo.categoria_nome || 'Jogo digital' }}</p><h2>{{ item.jogo.titulo }}</h2><span>{{ item.quantidade }} unidade(s) · {{ item.subtotal | number:'1.2-2' }}</span></div><button class="secondary-button" (click)="removeFromCart(item.id)">Remover</button></article>}</div><form (ngSubmit)="checkout()"><p>Simulação de compra para demonstração acadêmica. Os valores exibidos são de referência.</p><label><input type="checkbox" name="confirmSimulation" [(ngModel)]="confirmSimulation" required> Confirmo que desejo simular esta compra.</label><button class="primary-button checkout-button" type="submit" [disabled]="checkingOut()">{{ checkingOut() ? 'Aguarde...' : 'Simular compra' }} <span>→</span></button></form>} @else {<div class="empty-state compact"><ng-container [ngTemplateOutlet]="accountRocket" /><h2>Seu carrinho está vazio</h2><p>Explore o catálogo para encontrar sua próxima aventura.</p><a routerLink="/" class="primary-button">Explorar catálogo</a></div>}}
-@else if (games().length) {<div class="account-grid">@for (game of games(); track game.id) {<a class="account-card" [routerLink]="['/jogo', game.id]"><img sgImage decoding="async" loading="lazy" width="600" height="800" [src]="imageUrl(game)" [alt]="game.titulo"><div><p>{{ game.categoria_nome || 'Jogo digital' }}</p><h2>{{ game.titulo }}</h2><span>{{ game.gratuito ? 'Grátis' : 'Ver detalhes' }} →</span></div></a>}</div>}
+@else if (games().length) {<div class="account-grid">@for (game of games(); track game.id) {<a class="account-card" [routerLink]="gameRoute(game)"><img sgImage decoding="async" loading="lazy" width="600" height="800" [src]="imageUrl(game)" [alt]="game.titulo"><div><p>{{ game.categoria_nome || 'Jogo digital' }}</p><h2>{{ game.titulo }}</h2><span>{{ game.gratuito ? 'Grátis' : 'Ver detalhes' }} →</span></div></a>}</div>}
 @else {<div class="empty-state compact"><ng-container [ngTemplateOutlet]="accountRocket" /><h2>Ainda não há jogos aqui</h2><p>Explore o catálogo para começar sua coleção.</p><a routerLink="/" class="primary-button">Explorar catálogo</a></div>}
 </section>
 </div>

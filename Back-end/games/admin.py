@@ -9,7 +9,7 @@ from .models import (
     Venda,
     ItemVenda,
     Perfil,
-    Avaliacao
+    Avaliacao, Plataforma, DownloadRegistro, Emulador
 )
 
 
@@ -69,7 +69,9 @@ class JogoAdmin(admin.ModelAdmin):
     list_filter = [
         'gratuito',
         'destaque',
-        'categoria'
+        'categoria',
+        'plataforma',
+        'publicado_retro',
     ]
 
     search_fields = [
@@ -112,7 +114,9 @@ class JogoAdmin(admin.ModelAdmin):
                 'imagem',
                 'imagem_url',
                 'arquivo_instalacao',
-                'link_download'
+                'link_download',
+                'tamanho_bytes',
+                'instrucoes',
             )
         }),
 
@@ -120,6 +124,13 @@ class JogoAdmin(admin.ModelAdmin):
             'fields': (
                 'avaliacao',
             )
+        }),
+        ('Catálogo Retro', {
+            'fields': ('plataforma', 'slug_retro', 'publicado_retro', 'licenca', 'regiao', 'idioma',
+                       'formato', 'capturas_retro'),
+        }),
+        ('Requisitos de PC', {
+            'fields': ('requisitos_minimos', 'requisitos_recomendados'),
         }),
 
         ('Datas', {
@@ -197,4 +208,24 @@ class BibliotecaAdmin(admin.ModelAdmin):
         'data_compra'
     ]
 
-    
+
+@admin.register(Plataforma)
+class PlataformaAdmin(admin.ModelAdmin):
+    list_display = ('nome', 'slug')
+    prepopulated_fields = {'slug': ('nome',)}
+
+
+@admin.register(Emulador)
+class EmuladorAdmin(admin.ModelAdmin):
+    list_display = ('nome', 'sistemas', 'site')
+    filter_horizontal = ('plataformas',)
+
+
+@admin.register(DownloadRegistro)
+class DownloadRegistroAdmin(admin.ModelAdmin):
+    list_display = ('titulo', 'usuario', 'area', 'plataforma', 'data')
+    list_filter = ('area', 'plataforma', 'data')
+    readonly_fields = ('usuario', 'jogo', 'titulo', 'plataforma', 'area', 'data')
+
+    def has_add_permission(self, request):
+        return False

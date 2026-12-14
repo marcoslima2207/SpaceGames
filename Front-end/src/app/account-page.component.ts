@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe, NgTemplateOutlet, UpperCasePipe } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { finalize, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,7 +9,9 @@ import { GameBackdropComponent, GameBackdropScene } from './game-backdrop.compon
 import { SpaceSkyComponent } from './space-sky.component';
 import { ImageDirective } from './image.directive';
 import { gameImageUrl } from './game-image';
-import { AccountSummary, Game, GamesService, Pilot } from './games.service';
+import { AccountSummary, Game, GamesService, Pilot, gameRoute } from './games.service';
+import { AuthSessionService } from './auth-session.service';
+import { ProfileCollectionComponent } from './profile-collection.component';
 
 const ACCOUNT_BACKGROUNDS: Partial<Record<string, GameBackdropScene>> = {
   biblioteca: 'library',
@@ -20,18 +22,29 @@ const ACCOUNT_BACKGROUNDS: Partial<Record<string, GameBackdropScene>> = {
 @Component({
   selector: 'sg-account-page',
   standalone: true,
-  imports: [RouterLink, UpperCasePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, ImageDirective, SpaceSkyComponent, GameBackdropComponent, PilotPortraitComponent],
+  imports: [RouterLink, RouterLinkActive, UpperCasePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, ImageDirective, SpaceSkyComponent, GameBackdropComponent, PilotPortraitComponent, ProfileCollectionComponent],
   templateUrl: './account-page.component.html',
+  styleUrl: './account-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AccountPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly gamesService = inject(GamesService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly session = inject(AuthSessionService);
+  readonly currentUrl = inject(Router).url;
   private accountRequest?: Subscription;
   readonly accountLoading = signal(false);
   readonly accountError = signal(false);
   readonly mode = this.route.snapshot.data['mode'] as string;
+  readonly tab = (this.route.snapshot.data['tab'] || 'overview') as 'overview' | 'pc' | 'retro' | 'favorites' | 'downloads' | 'settings';
+  readonly area = this.route.snapshot.data['area'] as 'pc' | 'retro' | undefined;
+  readonly tabs = [
+    { path: '/profile', label: 'Visão geral' }, { path: '/profile/pc', label: 'Meus jogos de PC' },
+    { path: '/profile/retro', label: 'Meus jogos retrô' }, { path: '/profile/favorites', label: 'Favoritos' },
+    { path: '/profile/downloads', label: 'Histórico de downloads' }, { path: '/profile/settings', label: 'Configurações' }
+  ];
+  readonly activityLabels = { library: 'Biblioteca', favorite: 'Favorito', review: 'Avaliação', download: 'Download' };
   readonly backgroundScene = ACCOUNT_BACKGROUNDS[this.mode];
   readonly games = signal<Game[]>([]);
   readonly account = signal<AccountSummary | undefined>(undefined);
@@ -46,7 +59,15 @@ export class AccountPageComponent implements OnInit {
   readonly pilotError = signal('');
   readonly selectedAvatar = signal<File | null>(null);
   readonly removeAvatar = signal(false);
+  readonly bannerFile = signal<File | null>(null);
+  readonly removeBanner = signal(false);
+  readonly passwordError = signal('');
+  readonly changingPassword = signal(false);
   profileName = '';
+  profileBio = '';
+  oldPassword = '';
+  newPassword = '';
+  confirmPassword = '';
   confirmSimulation = false;
   readonly title = this.mode === 'biblioteca' ? 'Minha biblioteca' : this.mode === 'favoritos' ? 'Meus favoritos' : this.mode === 'perfil' ? 'Meu perfil' : 'Seu carrinho';
   readonly description = this.mode === 'biblioteca' ? 'Tudo o que você já conquistou, em um só lugar.' : this.mode === 'favoritos' ? 'Os jogos que você quer acompanhar de perto.' : this.mode === 'perfil' ? 'Sua identidade e seu histórico no SpaceGames.' : 'Sua próxima sessão começa aqui.';
@@ -58,11 +79,43 @@ export class AccountPageComponent implements OnInit {
 
   editProfile(): void {
     this.profileName = this.account()?.user.first_name || '';
+    this.profileBio = this.account()?.user.bio || '';
+    this.bannerFile.set(null);
+    this.removeBanner.set(false);
     this.selectedAvatar.set(null);
     this.removeAvatar.set(false);
     this.profileError.set('');
     this.message.set('');
     this.editingProfile.set(true);
+  }
+
+  selectBanner(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.item(0);
+    input.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      this.profileError.set('O banner deve ter até 5 MB.');
+      return;
+    }
+    this.bannerFile.set(file);
+    this.removeBanner.set(false);
+    this.profileError.set('');
+  }
+
+  changePassword(): void {
+    if (this.changingPassword()) return;
+    this.passwordError.set('');
+    this.changingPassword.set(true);
+    this.gamesService.changePassword(this.oldPassword, this.newPassword, this.confirmPassword).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.changingPassword.set(false))
+    ).subscribe({
+      next: () => this.session.logout(),
+      error: response => this.passwordError.set(
+        Object.values(response.error || {}).flat().join(' ') || 'Não foi possível alterar a senha.'
+      )
+    });
   }
 
   selectAvatar(event: Event): void {
@@ -90,7 +143,9 @@ export class AccountPageComponent implements OnInit {
     if (this.savingProfile()) return;
     this.savingProfile.set(true);
     this.profileError.set('');
-    this.gamesService.updateAccount(this.profileName, this.selectedAvatar(), this.removeAvatar()).pipe(
+    this.gamesService.updateAccount(
+      this.profileName, this.selectedAvatar(), this.removeAvatar(), this.profileBio, this.bannerFile(), this.removeBanner()
+    ).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.savingProfile.set(false))
     ).subscribe({
@@ -101,7 +156,7 @@ export class AccountPageComponent implements OnInit {
       },
       error: response => {
         const errors = response.error;
-        this.profileError.set(errors?.avatar?.[0] || errors?.first_name?.[0] || errors?.detail
+        this.profileError.set(errors?.avatar?.[0] || errors?.banner?.[0] || errors?.bio?.[0] || errors?.first_name?.[0] || errors?.detail
           || 'Não foi possível salvar o perfil. Tente novamente.');
       }
     });
@@ -162,7 +217,9 @@ export class AccountPageComponent implements OnInit {
     ).subscribe({
       next: (account) => {
         this.account.set(account);
-        this.games.set(this.mode === 'biblioteca' ? account.biblioteca : this.mode === 'favoritos' ? account.favoritos : this.mode === 'perfil' ? [] : account.carrinho.map((item) => item.jogo));
+        const games = this.mode === 'biblioteca' ? account.biblioteca : this.mode === 'favoritos' ? account.favoritos
+          : this.mode === 'perfil' ? [] : account.carrinho.map((item) => item.jogo);
+        this.games.set(this.area ? games.filter(game => !!game.plataforma_slug === (this.area === 'retro')) : games);
       },
       error: (response: { status?: number }) => {
         if (response.status === 401) {
@@ -176,4 +233,5 @@ export class AccountPageComponent implements OnInit {
     });
   }
   imageUrl = gameImageUrl;
+  gameRoute = gameRoute;
 }

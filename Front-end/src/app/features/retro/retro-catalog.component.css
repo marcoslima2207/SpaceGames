@@ -1,0 +1,20 @@
+.retro-page { max-width: 76rem; padding: 2rem 1.25rem 4rem; margin: auto; }
+.retro-banner {
+  background: repeating-linear-gradient(0deg, transparent 0 5px, #0002 5px 6px),
+    radial-gradient(ellipse at 90% 15%, #1a6863, transparent 62%), #261742;
+  color: #f5fffe;
+  padding: clamp(1.3rem, 4vw, 3.6rem);
+  border: 1px solid #63d9cb;
+  border-radius: .65rem;
+}
+.retro-page h1 { font-size: clamp(2rem, 5vw, 3.5rem); margin: 0 0 .65rem; }
+.retro-page h2 { margin-top: 1.6rem; }
+.retro-links { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; margin: 1rem 0; }
+.retro-links label { display: grid; gap: .3rem; }
+.retro-links input, .retro-links select { padding: .5rem; border-radius: .35rem; font: inherit; }
+.retro-grid, .console-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
+.console-strip { grid-auto-flow: column; grid-auto-columns: 10rem; grid-template-columns: none; overflow-x: auto; padding: .2rem .2rem .65rem; }
+.retro-card { border: 1px solid #697994; border-radius: .55rem; display: grid; gap: .45rem; align-content: start; padding: .85rem; }
+.retro-card:hover, .retro-card:focus-visible { border-color: #51b4a5; }
+.retro-card img, .platform-cover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; }
+.platform-cover { max-width: 28rem; }

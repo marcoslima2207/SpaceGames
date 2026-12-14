@@ -23,6 +23,7 @@ export class GameplayGalleryComponent {
   private swiped = false;
 
   imageUrl(file: string): string {
+    if (file.startsWith('https://')) return file;
     return `assets/gameplay/${this.album()?.folder}/${file}`;
   }
 

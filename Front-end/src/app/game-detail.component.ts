@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, catchError, forkJoin, of, switchMap } from 'rxjs';
-import { AccountSummary, Game, GamesService, Review } from './games.service';
+import { AccountSummary, Game, GamesService, Review, gameRoute } from './games.service';
 import { API_URL } from './api.config';
 import { repairCatalogText } from './catalog-text';
 import { ImageDirective } from './image.directive';
@@ -29,6 +29,9 @@ export class GameDetailComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly catalog = signal<Game[]>([]);
+  readonly retro = this.route.snapshot.data['retro'] === true;
+  readonly catalogPath = this.retro ? '/retro/games' : '/pc/games';
+  readonly gameRoute = gameRoute;
   private readonly account = signal<AccountSummary | null>(null);
   readonly game = signal<Game | undefined>(undefined);
   readonly loading = signal(true);
@@ -44,7 +47,14 @@ export class GameDetailComponent implements OnInit {
   readonly signedIn = signal(false);
   readonly hoverNote = signal(0);
   readonly notes = [1, 2, 3, 4, 5];
-  readonly gameplayAlbum = computed(() => findGameplayAlbum(this.game()?.titulo ?? ''));
+  readonly gameplayAlbum = computed(() => {
+    const game = this.game();
+    if (!this.retro) return findGameplayAlbum(game?.titulo ?? '');
+    return game?.capturas_retro?.length ? {
+      folder: '', source: '',
+      screenshots: game.capturas_retro.map(image => ({ file: image.url, alt: image.alt, source: image.url }))
+    } : undefined;
+  });
   readonly reviewAverage = computed(() => {
     const reviews = this.reviews();
     return reviews.length ? reviews.reduce((total, review) => total + review.nota, 0) / reviews.length : 0;
@@ -82,20 +92,28 @@ export class GameDetailComponent implements OnInit {
         this.pending.set(null);
         this.savingReview.set(false);
         this.downloading.set(false);
+        const slug = params.get('slug');
+        const games = this.retro ? this.gamesService.getRetroGames() : this.gamesService.getGames();
+        const selection = this.retro && slug ? this.gamesService.getRetroGame(slug).pipe(
+          catchError(error => error.status === 404 ? of(undefined) : of(null))
+        ) : of(undefined);
         return forkJoin({
-          id: of(id),
-          games: this.gamesService.getGames().pipe(catchError(() => of(null))),
-          reviews: this.gamesService.getReviews(id).pipe(catchError(() => of(null))),
-          account: this.hasSession()
-            ? this.gamesService.getAccountSummary().pipe(catchError(() => of(null)))
-            : of(null),
-        });
+          games: games.pipe(catchError(() => of(null))),
+          selection,
+          account: this.hasSession() ? this.gamesService.getAccountSummary().pipe(catchError(() => of(null))) : of(null)
+        }).pipe(switchMap(({ games, selection, account }) => {
+          const game = this.retro ? selection : games?.find(item => slug ? item.slug_pc === slug : item.id === id);
+          return forkJoin({
+            games: of(games), game: of(game), account: of(account),
+            reviews: game ? this.gamesService.getReviews(game.id).pipe(catchError(() => of(null))) : of([])
+          });
+        }));
       }),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe(({ id, games, reviews, account }) => {
-      this.loadError.set(!games);
+    ).subscribe(({ games, game, reviews, account }) => {
+      this.loadError.set(this.retro ? game === null : !games);
       this.catalog.set(games ?? []);
-      this.game.set(games?.find(item => item.id === id));
+      this.game.set(game ?? undefined);
       this.reviews.set(reviews ?? []);
       this.reviewError.set(!reviews);
       this.account.set(account);
@@ -200,7 +218,7 @@ export class GameDetailComponent implements OnInit {
 
   private requireSession(): boolean {
     if (this.hasSession()) return true;
-    void this.router.navigateByUrl('/login');
+    void this.router.navigate(['/login'], { queryParams: { next: this.router.url } });
     return false;
   }
 

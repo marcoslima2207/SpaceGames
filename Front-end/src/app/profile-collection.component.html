@@ -1,0 +1,55 @@
+<section aria-labelledby="collection-heading">
+  <h2 id="collection-heading">
+    {{ mode() === 'pc' ? 'Meus jogos de PC' : mode() === 'retro' ? 'Meus jogos retrô' : mode() === 'favorites' ? 'Favoritos' : 'Histórico de downloads' }}
+  </h2>
+  @if (mode() === 'favorites' || mode() === 'downloads') {
+    <form class="collection-filters" (ngSubmit)="load()">
+      @if (!fixedArea()) {
+        <label>Área
+          <select name="area" [(ngModel)]="area" (ngModelChange)="platform = ''">
+            <option value="">Todos os jogos</option><option value="pc">PC</option><option value="retro">Retro</option>
+          </select>
+        </label>
+      }
+      @if (area !== 'pc') {
+        <label>Console
+          <select name="platform" [(ngModel)]="platform">
+            <option value="">Todos os consoles</option>
+            @for (item of platforms(); track item.slug) { <option [value]="item.slug">{{ item.nome }}</option> }
+          </select>
+        </label>
+      }
+      @if (mode() === 'downloads') { <label>Data do download<input type="date" name="date" [(ngModel)]="date"></label> }
+      <button type="submit" class="secondary-button">Filtrar</button>
+    </form>
+  }
+  @if (loading()) {
+    <p role="status">Carregando…</p>
+  } @else if (error()) {
+    <p role="alert">Não foi possível carregar esta seção.</p>
+    <button type="button" class="secondary-button" (click)="load(page())">Tentar novamente</button>
+  } @else if (mode() === 'downloads') {
+    <ul class="download-list">
+      @for (entry of downloads(); track entry.id) {
+        <li><strong>{{ entry.title }}</strong><span>{{ entry.platform || (entry.area === 'retro' ? 'Retro' : 'PC') }}</span>
+          <time [attr.datetime]="entry.date">{{ entry.date | date:'dd/MM/yyyy HH:mm' }}</time></li>
+      } @empty { <li>Nenhum download neste filtro.</li> }
+    </ul>
+    @if (total() > 30) {
+      <nav class="collection-filters" aria-label="Páginas de downloads">
+        <button type="button" class="secondary-button" [disabled]="page() <= 1" (click)="load(page() - 1)">Anterior</button>
+        <span>Página {{ page() }}</span>
+        <button type="button" class="secondary-button" [disabled]="page() * 30 >= total()" (click)="load(page() + 1)">Próxima</button>
+      </nav>
+    }
+  } @else {
+    <div class="account-grid">
+      @for (game of visibleGames(); track game.id) {
+        <a class="account-card" [routerLink]="gameRoute(game)">
+          <img sgImage loading="lazy" width="600" height="800" [src]="imageUrl(game)" alt="">
+          <div><p>{{ game.plataforma_nome || 'PC' }}</p><h3>{{ game.titulo }}</h3></div>
+        </a>
+      } @empty { <p>Nenhum jogo nesta seleção.</p> }
+    </div>
+  }
+</section>

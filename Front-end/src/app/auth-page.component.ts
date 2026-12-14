@@ -22,6 +22,8 @@ export class AuthPageComponent {
   readonly submitted = signal(false);
   readonly error = signal('');
   readonly pending = signal(false);
+  readonly passwordResetUrl = `${API_URL}/password-reset/`;
+  readonly next = this.safeNext(this.route.snapshot.queryParamMap.get('next'));
   username = '';
   email = '';
   name = '';
@@ -53,7 +55,7 @@ export class AuthPageComponent {
         localStorage.setItem('spacegames_access', tokens.access);
         localStorage.setItem('spacegames_refresh', tokens.refresh);
         this.submitted.set(true);
-        this.router.navigateByUrl('/');
+        void this.router.navigateByUrl(this.next || '/');
       },
       error: (response: { error?: Record<string, string | string[]> | string }) => {
         const detail = typeof response.error === 'string' ? response.error
@@ -61,5 +63,10 @@ export class AuthPageComponent {
         this.error.set(detail || 'Não foi possível acessar sua conta. Tente novamente.');
       }
     });
+  }
+
+  private safeNext(next: string | null): string {
+    return next && /^\/(?:profile|pc|retro|jogo|biblioteca|favoritos|carrinho)(?:[/?#]|$)/.test(next)
+      && !next.includes('\\') ? next : '';
   }
 }

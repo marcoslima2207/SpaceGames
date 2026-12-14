@@ -5,6 +5,7 @@ from rest_framework import serializers
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.utils.text import slugify
 from .drive_download import drive_file
 from .models import Jogo, Cliente, Venda, Avaliacao
 
@@ -13,6 +14,12 @@ class JogoSerializer(serializers.ModelSerializer):
     categoria_nome = serializers.SerializerMethodField()
     imagem_url_publica = serializers.SerializerMethodField()
     download_disponivel = serializers.SerializerMethodField()
+    plataforma_slug = serializers.CharField(source='plataforma.slug', read_only=True, default=None)
+    plataforma_nome = serializers.CharField(source='plataforma.nome', read_only=True, default=None)
+    slug_pc = serializers.SerializerMethodField()
+
+    def get_slug_pc(self, obj):
+        return f'{slugify(obj.titulo) or "jogo"}-{obj.pk}' if not obj.plataforma_id else None
 
     def get_download_disponivel(self, obj):
         return bool(obj.arquivo_instalacao or drive_file(obj.link_download))
@@ -29,10 +36,15 @@ class JogoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Jogo
-        fields = '__all__'
+        exclude = ['arquivo_drive_id', 'arquivo_drive_md5']
         extra_kwargs = {
             'link_download': {'write_only': True},
             'arquivo_instalacao': {'write_only': True},
+            'publicado_retro': {'read_only': True},
+            'plataforma': {'read_only': True},
+            'slug_retro': {'read_only': True},
+            'licenca': {'read_only': True},
+            'capturas_retro': {'read_only': True},
         }
 
 
@@ -89,14 +101,26 @@ class AccountUpdateSerializer(serializers.Serializer):
     avatar = serializers.FileField(required=False)
     pilot_id = serializers.SlugField(max_length=32, required=False)
     remove_avatar = serializers.BooleanField(required=False, default=False)
+    bio = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    banner = serializers.FileField(required=False)
+    remove_banner = serializers.BooleanField(required=False, default=False)
 
     def validate(self, data):
         photo_actions = ('avatar' in data, 'pilot_id' in data, data.get('remove_avatar', False))
         if sum(photo_actions) > 1:
             raise serializers.ValidationError('Escolha uma ação para a foto do perfil.')
+        if 'banner' in data and data.get('remove_banner'):
+            raise serializers.ValidationError('Escolha uma ação para o banner.')
         return data
 
     def validate_avatar(self, upload):
+        return self._profile_image(upload, (256, 256))
+
+    def validate_banner(self, upload):
+        return self._profile_image(upload, (1440, 480))
+
+    @staticmethod
+    def _profile_image(upload, dimensions):
         if upload.size > 5 * 1024 * 1024:
             raise serializers.ValidationError('A imagem deve ter até 5 MB.')
         try:
@@ -104,7 +128,7 @@ class AccountUpdateSerializer(serializers.Serializer):
                 if source.width * source.height > 12_000_000:
                     raise serializers.ValidationError('A imagem deve ter até 12 megapixels.')
                 image = ImageOps.exif_transpose(source)
-                image.thumbnail((256, 256))
+                image.thumbnail(dimensions)
                 output = BytesIO()
                 image.convert('RGBA').save(output, format='WEBP', quality=85)
                 return output.getvalue()

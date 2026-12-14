@@ -6,7 +6,7 @@
   </summary>
   <nav class="profile-dropdown" aria-label="Menu do perfil">
     @if (isLoggedIn()) {
-      <a routerLink="/perfil" (click)="closeProfileMenu()">Meu perfil</a>
+      <a routerLink="/profile" (click)="closeProfileMenu()">Meu perfil</a>
     } @else {
       <a routerLink="/login" (click)="closeProfileMenu()">Entrar</a>
       <a routerLink="/cadastro" (click)="closeProfileMenu()">Criar conta</a>

@@ -8,10 +8,10 @@
     @if (register) {<label>E-mail<input name="email" [(ngModel)]="email" required type="email" autocomplete="email" placeholder="voce@email.com"></label>}
     <label>Senha<input name="password" [(ngModel)]="password" required type="password" [minlength]="register ? 8 : null" [attr.autocomplete]="register ? 'new-password' : 'current-password'" placeholder="Sua senha"></label>
     @if (register) {<label>Confirmar senha<input name="confirmPassword" [(ngModel)]="confirmPassword" required type="password" autocomplete="new-password" placeholder="Repita sua senha"></label>}
-    @if (!register) {<a class="auth-help" routerLink="/password-reset">Esqueceu sua senha?</a>}
+    @if (!register) {<a class="auth-help" [href]="passwordResetUrl">Esqueceu sua senha?</a>}
     <button class="primary-button auth-submit" type="submit" [disabled]="pending()">{{ pending() ? 'Aguarde...' : register ? 'Criar conta' : 'Entrar' }} <span>→</span></button>
     @if (submitted()) {<p class="form-notice">Acesso realizado. Redirecionando para o catálogo...</p>}
   </form>
-  <p class="auth-switch">{{ register ? 'Já tem uma conta?' : 'Ainda não tem conta?' }} <a [routerLink]="register ? '/login' : '/cadastro'">{{ register ? 'Entrar' : 'Criar conta grátis' }}</a></p>
+  <p class="auth-switch">{{ register ? 'Já tem uma conta?' : 'Ainda não tem conta?' }} <a [routerLink]="register ? '/login' : '/cadastro'" [queryParams]="next ? { next } : {}">{{ register ? 'Entrar' : 'Criar conta grátis' }}</a></p>
 </div></section>
 </div>

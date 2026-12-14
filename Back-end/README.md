@@ -174,3 +174,22 @@ Projeto desenvolvido para fins acadêmicos e de aprendizado.
 No admin, anexe o instalador ao jogo ou informe o link compartilhado de um arquivo do Google Drive com download permitido. Para produção, o campo de instalador deve apontar para armazenamento persistente. Os arquivos são enviados pela API do SpaceGames somente a contas que têm o jogo na biblioteca. O navegador recebe um link temporário do SpaceGames e usa o gerenciador de downloads.
 
 Se os arquivos públicos do Drive exigirem a API para download, ative a Drive API e configure a chave de servidor em GOOGLE_DRIVE_API_KEY no Render. Nenhuma chave vai para o frontend. Os arquivos precisam permitir download. Links de páginas, pastas e arquivos que exigem login no Drive não são instaladores disponíveis para esse fluxo.
+# Conta compartilhada e catálogo Retro
+
+O Django usa a mesma tabela de usuários e os mesmos registros de biblioteca, favoritos, carrinho e XP para as duas áreas. Os jogos existentes permanecem no catálogo PC. Jogos Retro são associados a um console e só entram no catálogo público quando publicados com licença informada.
+
+O Angular disponibiliza o portal em `/`, os catálogos em `/pc` e `/retro`, e o perfil em `/profile`. A URL antiga `/perfil` e os links existentes de jogos continuam válidos. No GitHub Pages, o workflow mantém o fallback do Angular para acesso direto às rotas.
+
+Execute `python manage.py migrate` antes de publicar o frontend. As migrações acrescentam os metadados do perfil, o histórico de downloads, as plataformas e a central de emuladores. Downloads anteriores à atualização não têm como ser reconstruídos a partir do banco. O histórico novo conta as transferências iniciadas pelo servidor, incluindo novas tentativas, e não confirma o término no navegador.
+
+Para recuperação de senha em produção, configure o SMTP no ambiente do Django usando os campos `EMAIL_*`, `DEFAULT_FROM_EMAIL` e, se o site mudar de endereço, `FRONTEND_LOGIN_URL`. O ambiente local usa o backend de console por padrão.
+
+## Catálogo Retro e Google Drive
+
+1. Configure `GOOGLE_DRIVE_API_KEY` e, se necessário, `RETRO_DRIVE_FOLDER_ID` no ambiente do Django.
+2. Rode `python manage.py sync_retro_drive` para listar candidatos e avisos. Acrescente `--apply` para salvar ou atualizar os rascunhos.
+3. Revise os rascunhos em **Administração → Jogos → Catálogo Retro**. Confirme a licença de distribuição e o acesso público ao arquivo, complete a descrição, as instruções e as capturas e marque **Publicado retro**.
+
+O importador lê metadados e associa capas pelo nome e pela plataforma. Registra os IDs de arquivos para evitar duplicações, sinaliza arquivos ausentes ou incompletos e retira de publicação um arquivo já importado quando seus metadados indicam uma alteração. O comando não importa a pasta `system` e não atesta licenças. Os arquivos permanecem no Drive.
+
+Execute `python manage.py test` para validar a API, a conta compartilhada, a recuperação de senha e o importador. No frontend, `npm run build -- --base-href /SpaceGames/` gera o pacote do GitHub Pages.

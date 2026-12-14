@@ -7,13 +7,13 @@ from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 
-from .models import Biblioteca, Carrinho, Favorito, Jogo
+from .models import Biblioteca, Carrinho, DownloadRegistro, Favorito, Jogo
 from .drive_download import drive_download, drive_file
 from .progression import award_xp
 
 
 def game_for_download(user, game_id):
-    game = get_object_or_404(Jogo, pk=game_id)
+    game = get_object_or_404(Jogo.objects.publicos(), pk=game_id)
     if not Biblioteca.objects.filter(usuario=user, jogo=game).exists():
         raise PermissionDenied('Adicione o jogo à sua biblioteca para baixar.')
     if not (game.arquivo_instalacao or drive_file(game.link_download)):
@@ -40,6 +40,11 @@ def download_game(user, game_id, *, confirmation_url=None, confirmed=False):
     response['Cache-Control'] = 'private, no-store'
     response['Referrer-Policy'] = 'no-referrer'
     response['X-Content-Type-Options'] = 'nosniff'
+    if response.get('Content-Disposition', '').startswith('attachment'):
+        DownloadRegistro.objects.create(
+            usuario=user, jogo=game, titulo=game.titulo, plataforma_id=game.plataforma_id,
+            area='retro' if game.plataforma_id else 'pc',
+        )
     return response
 
 
@@ -67,7 +72,7 @@ def checkout_demo(user):
         raise PermissionDenied('A simulação de compra está desativada.')
 
     User.objects.select_for_update().get(pk=user.pk)
-    items = list(Carrinho.objects.filter(usuario=user).select_related('jogo'))
+    items = list(Carrinho.objects.filter(usuario=user, jogo__in=Jogo.objects.publicos()).select_related('jogo'))
     if not items:
         raise ValidationError('Seu carrinho está vazio.')
     for item in items:

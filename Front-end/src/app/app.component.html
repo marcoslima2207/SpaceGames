@@ -6,10 +6,21 @@
         <span>SPACE<span class="brand-accent">GAMES</span></span>
       </a>
       <nav class="navigation" aria-label="Navegação principal">
-        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }">Explorar</a>
-        <a routerLink="/biblioteca" routerLinkActive="active">Biblioteca</a>
-        <a routerLink="/favoritos" routerLinkActive="active">Favoritos</a>
-        <a routerLink="/carrinho" routerLinkActive="active">Carrinho</a>
+        @if (retro()) {
+          <a routerLink="/retro" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Início Retro</a>
+          <a routerLink="/retro/consoles" routerLinkActive="active">Consoles</a>
+          <a routerLink="/retro/games" routerLinkActive="active">Jogos retrô</a>
+          <a routerLink="/retro/emulators" routerLinkActive="active">Emuladores</a>
+          <a routerLink="/retro/favorites" routerLinkActive="active">Favoritos</a>
+          <a routerLink="/retro/downloads" routerLinkActive="active">Downloads</a>
+          <a routerLink="/pc">SpaceGames PC</a>
+        } @else {
+          <a routerLink="/pc" routerLinkActive="active">Explorar PC</a>
+          <a routerLink="/retro" routerLinkActive="active">Retro</a>
+          <a routerLink="/biblioteca" routerLinkActive="active">Biblioteca</a>
+          <a routerLink="/favoritos" routerLinkActive="active">Favoritos</a>
+          <a routerLink="/carrinho" routerLinkActive="active">Carrinho</a>
+        }
       </nav>
       <form class="top-search" (ngSubmit)="search()" role="search">
         <button type="submit" aria-label="Buscar"><span class="search-icon" aria-hidden="true"></span></button>

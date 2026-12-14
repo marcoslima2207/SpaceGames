@@ -42,6 +42,6 @@ export class ProfileMenuComponent {
 
   logout(): void {
     this.closeProfileMenu();
-    this.authSession.expireSession();
+    this.authSession.logout();
   }
 }

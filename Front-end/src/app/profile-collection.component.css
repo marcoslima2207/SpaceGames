@@ -1,0 +1,27 @@
+.collection-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .8rem;
+  margin: 1rem 0;
+}
+.collection-filters label { display: grid; gap: .3rem; }
+.collection-filters select, .collection-filters input {
+  padding: .55rem;
+  border: 1px solid #747080;
+  border-radius: .35rem;
+  color: inherit;
+  background: var(--surface, transparent);
+  font: inherit;
+}
+.collection-filters option { color: #151123; }
+.download-list { list-style: none; padding: 0; }
+.download-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .75rem;
+  border-bottom: 1px solid #74708066;
+  padding: .8rem 0;
+}
+.download-list time { margin-inline-start: auto; }

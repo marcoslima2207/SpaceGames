@@ -3,8 +3,10 @@ Space_Games - URLs do app games
 """
 
 from django.urls import path
+from django.conf import settings
 from django.contrib.auth import views as auth_views
 from . import views
+from .account_security import AccountResetPasswordForm
 
 urlpatterns = [
     # Página Inicial
@@ -40,7 +42,8 @@ urlpatterns = [
     path(
         'reset/<uidb64>/<token>/',
         auth_views.PasswordResetConfirmView.as_view(
-            template_name='games/password_reset_confirm.html'
+            template_name='games/password_reset_confirm.html',
+            form_class=AccountResetPasswordForm,
         ),
         name='password_reset_confirm'
     ),
@@ -48,7 +51,8 @@ urlpatterns = [
     path(
         'reset/done/',
         auth_views.PasswordResetCompleteView.as_view(
-            template_name='games/password_reset_complete.html'
+            template_name='games/password_reset_complete.html',
+            extra_context={'frontend_login_url': settings.FRONTEND_LOGIN_URL},
         ),
         name='password_reset_complete'
     ),

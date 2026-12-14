@@ -10,7 +10,7 @@
     </div>
     <div class="game-shell">
       <nav class="game-crumb" aria-label="Localização">
-        <a routerLink="/">← Explorar</a>
+        <a [routerLink]="catalogPath">← Explorar</a>
         <span aria-hidden="true">/</span>
         <span aria-current="page">{{ current.titulo }}</span>
       </nav>
@@ -22,7 +22,10 @@
           </button>
         </div>
         <div class="game-info">
-          <p class="game-category">{{ catalogText(current.categoria_nome || 'Jogo digital') }}</p>
+          <p class="game-category">
+            @if (current.plataforma_nome) { {{ current.plataforma_nome }} · }
+            {{ catalogText(current.categoria_nome || 'Jogo digital') }}
+          </p>
           <h1 id="game-title">{{ current.titulo }}</h1>
           <div class="game-meta">
             @if (current.ano_lancamento) { <span>{{ current.ano_lancamento }}</span> }
@@ -41,7 +44,7 @@
                     {{ downloading() ? 'Preparando…' : '↓ Baixar jogo' }}
                   </button>
                 }
-                <a class="game-secondary" routerLink="/biblioteca">Na sua biblioteca ↗</a>
+                <a class="game-secondary" [routerLink]="retro ? '/profile/retro' : '/biblioteca'">Na sua biblioteca ↗</a>
               } @else if (inCart()) {
                 <a class="game-primary" routerLink="/carrinho">Ver carrinho →</a>
               } @else {
@@ -84,6 +87,22 @@
               <p class="game-description">{{ catalogText(current.descricao) }}</p>
             } @else {
               <p class="game-note">A descrição deste jogo ainda não está disponível.</p>
+            }
+            @if (retro) {
+              <dl>
+                @if (current.regiao) { <dt>Região</dt><dd>{{ current.regiao }}</dd> }
+                @if (current.idioma) { <dt>Idioma</dt><dd>{{ current.idioma }}</dd> }
+                @if (current.formato) { <dt>Formato</dt><dd>{{ current.formato }}</dd> }
+                @if (current.tamanho_bytes) { <dt>Tamanho</dt><dd>{{ (current.tamanho_bytes / 1048576).toFixed(1) }} MB</dd> }
+                <dt>Licença de distribuição</dt><dd>{{ current.licenca }}</dd>
+              </dl>
+              @if (current.instrucoes) { <h3>Como executar</h3><p class="game-description">{{ current.instrucoes }}</p> }
+              <a [routerLink]="['/retro/emulators']" [queryParams]="{ platform: current.plataforma_slug }">Emuladores para {{ current.plataforma_nome }}</a>
+            } @else {
+              @if (current.tamanho_bytes) { <p>Tamanho do arquivo: {{ (current.tamanho_bytes / 1048576).toFixed(1) }} MB</p> }
+              @if (current.requisitos_minimos) { <h3>Requisitos mínimos</h3><p class="game-description">{{ current.requisitos_minimos }}</p> }
+              @if (current.requisitos_recomendados) { <h3>Requisitos recomendados</h3><p class="game-description">{{ current.requisitos_recomendados }}</p> }
+              @if (current.instrucoes) { <h3>Instruções de instalação</h3><p class="game-description">{{ current.instrucoes }}</p> }
             }
           </div>
           <div class="game-tab-body" id="game-reviews" role="tabpanel" aria-labelledby="game-reviews-tab" tabindex="0"
@@ -163,11 +182,11 @@
         <section class="game-related" aria-labelledby="game-related-heading">
           <div class="game-section-heading">
             <h2 id="game-related-heading">Mais jogos para explorar</h2>
-            <a routerLink="/">Ver catálogo <span aria-hidden="true">→</span></a>
+            <a [routerLink]="catalogPath">Ver catálogo <span aria-hidden="true">→</span></a>
           </div>
           <div class="game-related-grid">
             @for (item of related(); track item.id) {
-              <a class="game-panel game-related-card" [routerLink]="['/jogo', item.id]">
+              <a class="game-panel game-related-card" [routerLink]="gameRoute(item)">
                 <img sgImage [src]="imageUrl(item)" alt="" width="74" height="88" loading="lazy">
                 <span><strong>{{ item.titulo }}</strong><small>{{ formatPrice(item) }}</small></span>
                 <span aria-hidden="true">↗</span>
@@ -186,6 +205,6 @@
 } @else {
   <section class="empty-state">
     <h2>{{ loadError() ? 'Não foi possível carregar o jogo' : 'Jogo não encontrado' }}</h2>
-    <a routerLink="/" class="back-link">← Voltar ao catálogo</a>
+    <a [routerLink]="catalogPath" class="back-link">← Voltar ao catálogo</a>
   </section>
 }

@@ -25,7 +25,7 @@ from .serializers import JogoSerializer
 # PÁGINA INICIAL
 # ─────────────────────────────────────────────
 class JogoViewSet(viewsets.ModelViewSet):
-    queryset = Jogo.objects.all()
+    queryset = Jogo.objects.pc()
     serializer_class = JogoSerializer
 def home(request):
     """
@@ -37,7 +37,7 @@ def home(request):
     categoria_slug = request.GET.get('categoria', '')
 
     # Queryset base
-    jogos = Jogo.objects.select_related('categoria').all()
+    jogos = Jogo.objects.pc().select_related('categoria')
 
     # Filtro por pesquisa
     if query:
@@ -54,9 +54,9 @@ def home(request):
         jogos = jogos.filter(categoria=categoria_selecionada)
 
     # Dados para a página
-    jogos_destaque = Jogo.objects.filter(destaque=True)[:6]
-    jogos_gratuitos = Jogo.objects.filter(gratuito=True)[:8]
-    categorias = Categoria.objects.all()
+    jogos_destaque = Jogo.objects.pc().filter(destaque=True)[:6]
+    jogos_gratuitos = Jogo.objects.pc().filter(gratuito=True)[:8]
+    categorias = Categoria.objects.filter(jogos__in=Jogo.objects.pc()).distinct()
 
     context = {
         'jogos': jogos,
@@ -74,7 +74,7 @@ from django.shortcuts import render, get_object_or_404
 from .models import Jogo, Biblioteca
 
 def detalhe_jogo(request, jogo_id):
-    jogo = get_object_or_404(Jogo, id=jogo_id)
+    jogo = get_object_or_404(Jogo.objects.publicos(), id=jogo_id)
 
     na_biblioteca = False
 
@@ -176,7 +176,7 @@ def favoritos_view(request):
 @require_POST
 def toggle_favorito(request, jogo_id):
     """Adiciona ou remove um jogo dos favoritos (via AJAX ou redirect)"""
-    jogo = get_object_or_404(Jogo, id=jogo_id)
+    jogo = get_object_or_404(Jogo.objects.publicos(), id=jogo_id)
     criado = toggle_favorite(request.user, jogo)
 
     if not criado:
@@ -217,7 +217,7 @@ def carrinho_view(request):
 @require_POST
 def adicionar_carrinho(request, jogo_id):
     """Adiciona um jogo ao carrinho"""
-    jogo = get_object_or_404(Jogo, id=jogo_id)
+    jogo = get_object_or_404(Jogo.objects.publicos(), id=jogo_id)
 
     # Verifica se já está na biblioteca
     if Biblioteca.objects.filter(usuario=request.user, jogo=jogo).exists():
@@ -288,7 +288,7 @@ def biblioteca_view(request):
 @require_POST
 def adicionar_gratuito(request, jogo_id):
     """Adiciona jogo gratuito direto à biblioteca"""
-    jogo = get_object_or_404(Jogo, id=jogo_id, gratuito=True)
+    jogo = get_object_or_404(Jogo.objects.publicos(), id=jogo_id, gratuito=True)
 
     criado = acquire_game(request.user, jogo)
 
@@ -310,7 +310,7 @@ def pesquisa_view(request):
     jogos = []
 
     if query:
-        jogos = Jogo.objects.filter(
+        jogos = Jogo.objects.pc().filter(
             Q(titulo__icontains=query) |
             Q(descricao__icontains=query) |
             Q(desenvolvedor__icontains=query) |

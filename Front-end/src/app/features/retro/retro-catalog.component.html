@@ -1,0 +1,106 @@
+<section class="retro-page">
+  @if (mode === 'home') {
+    <header class="retro-banner">
+      <h1>SpaceGames Retro</h1>
+      <p>Explore jogos por console e encontre o emulador certo para sua próxima partida.</p>
+      <nav class="retro-links" aria-label="Atalhos Retro">
+        <a class="primary-button" routerLink="/retro/games">Todos os jogos</a>
+        <a class="secondary-button" routerLink="/retro/games" [queryParams]="{ sort: 'popular' }">Mais baixados</a>
+        <a class="secondary-button" routerLink="/retro/emulators">Central de emuladores</a>
+      </nav>
+    </header>
+  } @else {
+    <h1>{{ mode === 'consoles' ? 'Consoles' : mode === 'emulators' ? 'Central de emuladores' : mode === 'platform' ? (platform()?.nome || 'Console') : 'Jogos retrô' }}</h1>
+    @if (platform()?.descricao) { <p>{{ platform()?.descricao }}</p> }
+    @if (platform()?.imagem_url; as cover) { <img class="platform-cover" [src]="cover" alt=""> }
+  }
+  @if (loading()) {
+    <p role="status">Carregando SpaceGames Retro…</p>
+  } @else if (error()) {
+    <p role="alert">Não foi possível carregar esta área. Atualize a página para tentar novamente.</p>
+  } @else {
+    @if (mode === 'home' || mode === 'consoles') {
+      @if (mode === 'home') { <h2>Escolha um console</h2> }
+      <div class="console-grid" [class.console-strip]="mode === 'home'">
+        @for (item of platforms(); track item.slug) {
+          <a class="retro-card" [routerLink]="['/retro/platform', item.slug]">
+            @if (item.imagem_url) { <img [src]="item.imagem_url" loading="lazy" alt=""> }
+            <strong>{{ item.nome }}</strong>
+            <span>{{ item.total }} {{ item.total === 1 ? 'jogo' : 'jogos' }}</span>
+          </a>
+        }
+      </div>
+    }
+    @if (mode === 'emulators') {
+      <nav class="retro-links" aria-label="Filtrar emuladores por console">
+        <a class="secondary-button" routerLink="/retro/emulators">Todos os emuladores</a>
+        @if (console) { <a [routerLink]="['/retro/platform', console]">Ver jogos deste console →</a> }
+      </nav>
+      <div class="retro-grid">
+        @for (emulator of emulators(); track emulator.nome) {
+          <article class="retro-card"><h2>{{ emulator.nome }}</h2><p>{{ emulator.sistemas }}</p>
+            @if (emulator.plataformas.length) { <p>{{ emulator.plataformas.join(', ') }}</p> }
+            <a [href]="emulator.site" target="_blank" rel="noopener noreferrer">Site oficial</a>
+            <a [href]="emulator.guia" target="_blank" rel="noopener noreferrer">Guia de configuração</a>
+          </article>
+        } @empty { <p>Nenhum emulador listado para este console.</p> }
+      </div>
+    }
+    @if (mode === 'games' || mode === 'platform') {
+      <form class="retro-links" (ngSubmit)="search()">
+        <label>Buscar jogos <input type="search" name="q" [(ngModel)]="query"></label>
+        <label>Console
+          <select name="console" [(ngModel)]="console">
+            <option value="">Todos</option>
+            @for (item of platforms(); track item.slug) { <option [value]="item.slug">{{ item.nome }}</option> }
+          </select>
+        </label>
+        <label>Ordenar
+          <select name="sort" [(ngModel)]="sort"><option value="">Mais recentes</option><option value="popular">Mais baixados</option></select>
+        </label>
+        @if (categories().length) {
+          <label>Categoria
+            <select name="category" [(ngModel)]="category">
+              <option value="">Todas</option>
+              @for (item of categories(); track item.slug) { <option [value]="item.slug">{{ item.nome }}</option> }
+            </select>
+          </label>
+        }
+        <button type="submit" class="secondary-button">Filtrar</button>
+      </form>
+    }
+    @if (mode === 'home' || mode === 'games' || mode === 'platform') {
+      @if (mode === 'home') {
+        @if (categories().length) {
+          <h2>Categorias</h2>
+          <nav class="retro-links" aria-label="Categorias Retro">
+            @for (item of categories(); track item.slug) {
+              <a class="secondary-button" routerLink="/retro/games" [queryParams]="{ category: item.slug }">{{ item.nome }}</a>
+            }
+          </nav>
+        }
+        @if (featured().length) {
+          <h2>Em destaque</h2>
+          <div class="retro-grid">
+            @for (game of featured(); track game.id) { <a class="retro-card" [routerLink]="gameRoute(game)">{{ game.titulo }}</a> }
+          </div>
+        }
+        @if (popular().length) {
+          <h2>Mais baixados</h2>
+          <div class="retro-grid">
+            @for (game of popular().slice(0, 4); track game.id) { <a class="retro-card" [routerLink]="gameRoute(game)">{{ game.titulo }}</a> }
+          </div>
+        }
+        <h2>Adicionados recentemente</h2>
+      }
+      <div class="retro-grid">
+        @for (game of mode === 'home' ? games().slice(0, 8) : games(); track game.id) {
+          <a class="retro-card" [routerLink]="gameRoute(game)">
+            <img sgImage [src]="imageUrl(game)" loading="lazy" alt="" width="340" height="200">
+            <strong>{{ game.titulo }}</strong><span>{{ game.plataforma_nome }}</span>
+          </a>
+        } @empty { <p>Nenhum jogo publicado nesta seleção.</p> }
+      </div>
+    }
+  }
+</section>
