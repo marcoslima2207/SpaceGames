@@ -35,6 +35,9 @@
               <span aria-hidden="true">↓</span>
             </button>
           </div>
+          @if (current.preview_only) {
+            <p class="game-note">Prévia local · Jogo importado para revisão. Downloads e ações da conta estão desativados.</p>
+          } @else {
           <div class="game-purchase">
             <p class="game-price">{{ formatPrice(current) }}</p>
             @if (current.versoes?.length) {
@@ -88,7 +91,8 @@
               </button>
             </div>
           </div>
-          @if (!owned() && current.gratuito && current.download_disponivel) {
+          }
+          @if (!current.preview_only && !owned() && current.gratuito && current.download_disponivel) {
             <p class="game-note">Adicione à biblioteca para baixar direto pelo SpaceGames.</p>
           }
           @if (message()) { <p class="game-notice" role="status">{{ message() }}</p> }

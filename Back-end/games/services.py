@@ -16,6 +16,8 @@ from .progression import award_xp
 
 def game_for_download(user, game_id, version_id=None, part=None):
     game = get_object_or_404(Jogo.objects.publicos(), pk=game_id)
+    if game.plataforma_id and not settings.RETRO_DOWNLOADS_ENABLED:
+        raise PermissionDenied('Os downloads Retro estão desativados até a revisão.')
     if not Biblioteca.objects.filter(usuario=user, jogo=game).exists():
         raise PermissionDenied('Adicione o jogo à sua biblioteca para baixar.')
     if game.retro_drive_key:

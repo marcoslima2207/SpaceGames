@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.http import FileResponse
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from io import BytesIO
 from rest_framework.test import APIClient
 
@@ -13,6 +13,23 @@ from .retro_import import parse_filename, persist_inventory
 
 class RetroImportTest(TestCase):
     root = 'test-folder'
+
+    @override_settings(DEBUG=True, RETRO_LOCAL_PREVIEW=True, ALLOWED_HOSTS=['localhost', 'testserver'])
+    def test_drafts_and_unapproved_covers_are_visible_only_in_loopback_preview(self):
+        self.audit([
+            self.item('demo', 'Preview Demo.sfc'),
+            self.item('cover', 'Preview Demo.png', mimeType='image/png'),
+        ])
+        client = APIClient()
+        path = '/api/retro/games/?page=1'
+        self.assertEqual(client.get(path).data['count'], 0)
+        self.assertEqual(client.get(path, HTTP_HOST='localhost', REMOTE_ADDR='192.0.2.2').data['count'], 0)
+        response = client.get(path, HTTP_HOST='localhost')
+        self.assertTrue(response.data['preview'])
+        draft = response.data['results'][0]
+        self.assertTrue(draft['preview_only'])
+        self.assertIn('thumbnail?id=cover', draft['imagem_url_publica'])
+        self.assertFalse(draft['download_disponivel'])
 
     def item(self, id, name, parts=('games', 'snes'), **kwargs):
         return {
@@ -64,6 +81,7 @@ class RetroImportTest(TestCase):
         self.assertIn('última parte', version.integridade)
         self.assertEqual(parse_filename('Test.part02.rar').part, 2)
 
+    @override_settings(RETRO_DOWNLOADS_ENABLED=True)
     def test_approval_required_and_revoked_when_drive_file_changes_or_disappears(self):
         entry = self.item('r1', 'Demo.sfc')
         self.audit([entry])
@@ -90,6 +108,10 @@ class RetroImportTest(TestCase):
         self.assertEqual(detail['versoes'][0]['arquivos'][0]['nome'], 'Demo.sfc')
         ticket = client.post(url, data, format='json')
         self.assertEqual(ticket.status_code, 200)
+        with override_settings(RETRO_DOWNLOADS_ENABLED=False):
+            self.assertFalse(client.get(f'/api/retro/games/{game.slug_retro}/').data['download_disponivel'])
+            self.assertEqual(client.post(url, data, format='json').status_code, 403)
+            self.assertEqual(client.get(ticket.data['path']).status_code, 403)
         with patch('games.services.drive_download', return_value=FileResponse(BytesIO(b'test'), as_attachment=True,
                                                                                  filename='Demo.sfc')) as download:
             response = client.get(ticket.data['path'])

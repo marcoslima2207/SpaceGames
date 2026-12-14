@@ -33,6 +33,7 @@ export interface Game {
   capturas_retro?: { url: string; alt: string }[];
   versoes?: RetroVersion[];
   banner_retro?: string | null;
+  preview_only?: boolean;
 }
 
 export interface RetroVersion {
@@ -169,7 +170,7 @@ export class GamesService {
   }
 
   getRetroPage(filters: { q?: string; platform?: string; sort?: string; category?: string; region?: string; page: string }) {
-    return this.http.get<{ count: number; results: Game[] }>(`${API_URL}/api/retro/games/`, { params: this.params(filters) });
+    return this.http.get<{ count: number; results: Game[]; preview?: boolean }>(`${API_URL}/api/retro/games/`, { params: this.params(filters) });
   }
 
   getRetroGame(slug: string): Observable<Game> {

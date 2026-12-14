@@ -1,5 +1,6 @@
 from io import BytesIO
 from urllib.parse import urlencode
+from django.conf import settings
 
 from PIL import Image, ImageOps
 from rest_framework import serializers
@@ -20,11 +21,17 @@ class JogoSerializer(serializers.ModelSerializer):
     slug_pc = serializers.SerializerMethodField()
     versoes = serializers.SerializerMethodField()
     banner_retro = serializers.SerializerMethodField()
+    preview_only = serializers.SerializerMethodField()
+
+    def get_preview_only(self, obj):
+        return bool(self.context.get('retro_preview'))
 
     def get_slug_pc(self, obj):
         return f'{slugify(obj.titulo) or "jogo"}-{obj.pk}' if not obj.plataforma_id else None
 
     def get_download_disponivel(self, obj):
+        if self.get_preview_only(obj) or (obj.plataforma_id and not settings.RETRO_DOWNLOADS_ENABLED):
+            return False
         if obj.retro_drive_key:
             return bool(self._versions(obj)) if self.context.get('retro_detail') else False
         return bool(obj.arquivo_instalacao or drive_file(obj.link_download))
@@ -54,14 +61,20 @@ class JogoSerializer(serializers.ModelSerializer):
         return result
 
     def get_versoes(self, obj):
-        return self._versions(obj) if obj.retro_drive_key and self.context.get('retro_detail') else []
+        return self._versions(obj) if (
+            obj.retro_drive_key and self.context.get('retro_detail')
+            and settings.RETRO_DOWNLOADS_ENABLED and not self.get_preview_only(obj)
+        ) else []
 
     @staticmethod
-    def _drive_image(obj, kind, size):
+    def _drive_image(obj, kind, size, preview=False):
         if not obj.retro_drive_key:
             return None
-        art = obj.artes_drive.filter(tipo=kind, aprovado=True, arquivo__presente=True, arquivo__visibilidade_publica=True
-                                     ).exclude(licenca='').exclude(fonte_licenca='').select_related('arquivo').first()
+        if preview and kind == 'cover':
+            art = next(iter(getattr(obj, 'preview_covers', ())), None)
+        else:
+            art = obj.artes_drive.filter(tipo=kind, aprovado=True, arquivo__presente=True, arquivo__visibilidade_publica=True
+                                         ).exclude(licenca='').exclude(fonte_licenca='').select_related('arquivo').first()
         if not art:
             return None
         params = {'id': art.arquivo_id, 'sz': f'w{size}'}
@@ -76,7 +89,7 @@ class JogoSerializer(serializers.ModelSerializer):
         return obj.categoria.nome if obj.categoria else None
 
     def get_imagem_url_publica(self, obj):
-        imagem = obj.imagem_url or self._drive_image(obj, 'cover', 600) if not obj.imagem else None
+        imagem = (obj.imagem_url or self._drive_image(obj, 'cover', 400, self.get_preview_only(obj))) if not obj.imagem else None
         imagem = imagem or obj.get_imagem_url()
         request = self.context.get('request')
         if request and imagem.startswith('/'):

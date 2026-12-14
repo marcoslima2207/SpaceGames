@@ -25,6 +25,9 @@
   } @else if (error()) {
     <p role="alert">Não foi possível carregar esta área. Atualize a página para tentar novamente.</p>
   } @else {
+    @if (localPreview()) {
+      <p class="retro-preview-note"><strong>Prévia local</strong> · Capas pendentes de revisão. Downloads desativados.</p>
+    }
     @if (mode === 'home' || mode === 'consoles') {
       @if (mode === 'home') { <h2>Escolha um console</h2> }
       <div class="console-grid" [class.console-strip]="mode === 'home'">

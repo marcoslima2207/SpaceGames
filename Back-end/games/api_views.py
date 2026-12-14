@@ -10,7 +10,8 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
+from django.conf import settings
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.utils.dateparse import parse_date
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
@@ -22,7 +23,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 
 from .account_security import issue_token, mark_password_change
 from .models import (
-    AccountAvatar, Avaliacao, Biblioteca, Carrinho, Categoria, Cliente, DownloadRegistro,
+    AccountAvatar, ArteRetroDrive, Avaliacao, Biblioteca, Carrinho, Categoria, Cliente, DownloadRegistro,
     Emulador, Jogo, Plataforma, Venda,
 )
 from .serializers import (
@@ -231,39 +232,67 @@ def downloads_api(request):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def retro_catalog_api(request, slug=None):
-    games = Jogo.objects.retro().select_related('categoria', 'plataforma')
+    preview = _local_retro_preview(request)
+    games = _retro_games(request).select_related('categoria', 'plataforma')
+    context = {'request': request, 'retro_preview': preview}
+    if preview:
+        covers = ArteRetroDrive.objects.filter(
+            tipo='cover', arquivo__presente=True, arquivo__visibilidade_publica=True,
+        ).select_related('arquivo').order_by('-aprovado', 'pk')
+        games = games.annotate(preview_has_cover=Exists(covers.filter(jogo_id=OuterRef('pk')))).prefetch_related(
+            Prefetch('artes_drive', queryset=covers, to_attr='preview_covers'),
+        ).order_by('-preview_has_cover', '-data_criacao', '-pk')
     if slug:
         return Response(JogoSerializer(get_object_or_404(games, slug_retro=slug),
-                                      context={'request': request, 'retro_detail': True}).data)
+                                      context={**context, 'retro_detail': True}).data)
     games = _game_filter(games, request)
     if term := request.query_params.get('q', '').strip():
         games = games.filter(Q(titulo__icontains=term) | Q(descricao__icontains=term))
     if category := request.query_params.get('category'):
         games = games.filter(categoria__slug=category)
     if region := request.query_params.get('region', '').strip()[:80]:
-        games = games.filter(Q(regiao__icontains=region) | Q(versoes_retro__status='approved',
-                                                           versoes_retro__regiao__icontains=region)).distinct()
+        versions = Q(versoes_retro__regiao__icontains=region)
+        if not preview:
+            versions &= Q(versoes_retro__status='approved')
+        games = games.filter(Q(regiao__icontains=region) | versions).distinct()
     if request.query_params.get('sort') == 'popular':
         games = games.annotate(download_count=Count('downloadregistro')).order_by('-download_count', '-data_criacao')
-    context = {'request': request}
     if 'page' not in request.query_params:
         return Response(JogoSerializer(games[:24], many=True, context=context).data)
     pager = PageNumberPagination()
     pager.page_size = 24
-    return pager.get_paginated_response(JogoSerializer(pager.paginate_queryset(games, request), many=True, context=context).data)
+    response = pager.get_paginated_response(JogoSerializer(pager.paginate_queryset(games, request), many=True, context=context).data)
+    if preview:
+        response.data['preview'] = True
+        response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+def _local_retro_preview(request):
+    return (
+        settings.DEBUG and getattr(settings, 'RETRO_LOCAL_PREVIEW', False)
+        and request.get_host().split(':', 1)[0] in {'localhost', '127.0.0.1'}
+        and request.META.get('REMOTE_ADDR') in {'127.0.0.1', '::1'}
+    )
+
+
+def _retro_games(request):
+    if _local_retro_preview(request):
+        return Jogo.objects.filter(plataforma__isnull=False, retro_drive_key__isnull=False)
+    return Jogo.objects.retro()
 
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def platforms_api(request):
-    platforms = Plataforma.objects.annotate(total=Count('jogos', filter=Q(jogos__in=Jogo.objects.retro())))
+    platforms = Plataforma.objects.annotate(total=Count('jogos', filter=Q(jogos__in=_retro_games(request))))
     return Response(list(platforms.values('nome', 'slug', 'descricao', 'imagem_url', 'total')))
 
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def retro_categories_api(request):
-    categories = Categoria.objects.filter(jogos__in=Jogo.objects.retro()).distinct()
+    categories = Categoria.objects.filter(jogos__in=_retro_games(request)).distinct()
     return Response(list(categories.values('nome', 'slug')))
 
 

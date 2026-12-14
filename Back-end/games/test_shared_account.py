@@ -56,6 +56,7 @@ class SharedAccountTests(APITestCase):
         self.assertEqual([game['id'] for game in self.client.get('/api/favorites/?area=retro&platform=super-nintendo').data], [self.retro.pk])
         self.assertEqual(User.objects.count(), 2)
 
+    @override_settings(RETRO_DOWNLOADS_ENABLED=True)
     def test_downloads_record_attachments_only_and_filter_by_owner_area_console_and_date(self):
         self.login()
         with TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):

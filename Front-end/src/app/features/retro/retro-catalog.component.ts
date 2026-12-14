@@ -29,6 +29,7 @@ export class RetroCatalogComponent implements OnInit {
   readonly error = signal(false);
   readonly page = signal(1);
   readonly total = signal(0);
+  readonly localPreview = signal(false);
   readonly slug = signal('');
   readonly platform = computed(() => this.platforms().find(platform => platform.slug === this.slug()));
   readonly featured = computed(() => this.games().filter(game => game.destaque).slice(0, 4));
@@ -56,7 +57,7 @@ export class RetroCatalogComponent implements OnInit {
         const isEmulators = this.mode === 'emulators';
         return forkJoin({
           platforms: this.service.getPlatforms(),
-          games: isEmulators || this.mode === 'consoles' ? of({ count: 0, results: [] }) : this.service.getRetroPage({
+          games: isEmulators || this.mode === 'consoles' ? of({ count: 0, results: [], preview: false }) : this.service.getRetroPage({
             q: this.query, platform: this.console, sort: this.sort, category: this.category, region: this.region,
             page: String(this.page())
           }),
@@ -73,6 +74,7 @@ export class RetroCatalogComponent implements OnInit {
       this.platforms.set(data?.platforms ?? []);
       this.games.set(data?.games.results ?? []);
       this.total.set(data?.games.count ?? 0);
+      this.localPreview.set(data?.games.preview === true);
       this.popular.set(data?.popular ?? []);
       this.categories.set(data?.categories ?? []);
       this.emulators.set(data?.emulators ?? []);

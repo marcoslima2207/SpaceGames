@@ -193,4 +193,6 @@ Para recuperação de senha em produção, configure o SMTP no ambiente do Djang
 
 O importador vincula capas por título e plataforma e mantém versões da mesma obra juntas. O inventário inclui arquivos auxiliares de `system` e BIOS, que ficam no painel administrativo. Arquivos ausentes são marcados após uma listagem completa pela API. Se a origem ou a integridade de uma versão muda, sua aprovação é invalidada. A integração mantém os arquivos no Google Drive e o conteúdo só é solicitado durante um download aprovado.
 
+Os downloads Retro ficam desativados por padrão com `RETRO_DOWNLOADS_ENABLED=false`. Mantenha a configuração até concluir a revisão. A opção `RETRO_LOCAL_PREVIEW` fica restrita às configurações locais de desenvolvimento e só exibe os rascunhos em loopback.
+
 Execute `python manage.py test` para validar a API, a conta compartilhada, a recuperação de senha e o importador. No frontend, `npm run build -- --base-href /SpaceGames/` gera o pacote do GitHub Pages.
