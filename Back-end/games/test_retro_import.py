@@ -3,7 +3,9 @@ from unittest.mock import patch
 from django.contrib.auth.models import User
 from django.http import FileResponse
 from django.test import TestCase, override_settings
+from hashlib import sha256
 from io import BytesIO
+from zipfile import ZipFile
 from rest_framework.test import APIClient
 
 from .models import ArquivoRetroDrive, ArteRetroDrive, Biblioteca, ImportacaoRetro, Jogo, VersaoRetro
@@ -152,3 +154,44 @@ class RetroImportTest(TestCase):
         ]) as fetch:
             self.assertEqual(list(api_children('parent', api_key='test')), [{'id': '123'}])
         self.assertIn('pageToken=more', fetch.call_args.args[0])
+
+
+@override_settings(RETRO_SHOWCASE_ENABLED=True, RETRO_DOWNLOADS_ENABLED=False)
+class VerifiedRetroReleaseTest(TestCase):
+    def test_only_reviewed_version_downloads_in_showcase(self):
+        from importlib import import_module
+        from django.apps import apps
+        from types import SimpleNamespace
+
+        release = import_module('games.migrations.0018_publica_tobu_revisado')
+        release.publish_verified_tobu(apps, SimpleNamespace(connection=SimpleNamespace(alias='default')))
+        game = Jogo.objects.get(retro_drive_key='game-boy-color:tobu_tobu_girl_deluxe')
+        client = APIClient()
+        detail = client.get(f'/api/retro/games/{game.slug_retro}/').data
+        self.assertTrue(detail['download_disponivel'])
+        self.assertIn('titlescreen_dx.png', detail['imagem_url_publica'])
+        self.assertEqual(len(detail['versoes']), 1)
+        unapproved = game.versoes_retro.get()
+        unapproved.pk = None
+        unapproved.chave = 'other-test-version'
+        unapproved.download_liberado = False
+        unapproved.save()
+
+        user = User.objects.create_user('verified-retro-test')
+        Biblioteca.objects.create(usuario=user, jogo=game)
+        client.force_authenticate(user)
+        url = f'/api/jogos/{game.pk}/download/'
+        blocked = client.post(url, {'version': unapproved.pk, 'part': 1}, format='json')
+        self.assertEqual(blocked.status_code, 403)
+        self.assertEqual(client.get(f'/api/retro/games/{game.slug_retro}/').data['versoes'], detail['versoes'])
+        ready = client.post(url, {
+            'version': detail['versoes'][0]['id'], 'part': 1, 'inline_confirmation': True,
+        }, format='json')
+        response = client.get(ready.data['path'])
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('tobu-tobu-girl-deluxe.zip', response['Content-Disposition'])
+        with ZipFile(BytesIO(b''.join(response.streaming_content))) as package:
+            self.assertEqual(sha256(package.read('tobudx.gb')).hexdigest(),
+                             '0a0e8018dbbc8d7f8cd99f05e7cdc7b4cc9e358ecfe9377ebfb2291a84c6e310')
+            self.assertIn('LICENSE-MIT.txt', package.namelist())
+        response.close()

@@ -237,17 +237,31 @@ def downloads_api(request):
 def retro_catalog_api(request, slug=None):
     preview = _local_retro_preview(request)
     if _public_retro_showcase(request):
+        released = Jogo.objects.retro().filter(
+            versoes_retro__status='approved', versoes_retro__disponivel=True,
+            versoes_retro__download_liberado=True,
+        ).select_related('categoria', 'plataforma').distinct()
         if slug:
+            game = released.filter(slug_retro=slug).first()
+            if game:
+                return Response(JogoSerializer(game, context={'request': request, 'retro_detail': True}).data)
             entry = catalog_snapshot().get(slug)
             if entry is None:
                 raise Http404
             return Response(entry)
         entries = filter_snapshot(request.query_params)
-        if 'page' not in request.query_params:
-            return Response(entries[:24])
         pager = PageNumberPagination()
         pager.page_size = 24
-        response = pager.get_paginated_response(pager.paginate_queryset(entries, request))
+        paginated = 'page' in request.query_params
+        page = pager.paginate_queryset(entries, request) if paginated else entries[:24]
+        approved = {
+            game.slug_retro: JogoSerializer(game, context={'request': request}).data
+            for game in released.filter(slug_retro__in=[entry['slug_retro'] for entry in page])
+        }
+        results = [approved.get(entry['slug_retro'], entry) for entry in page]
+        if not paginated:
+            return Response(results)
+        response = pager.get_paginated_response(results)
         response.data['showcase'] = True
         return response
     games = _retro_games(request).select_related('categoria', 'plataforma')
@@ -433,8 +447,9 @@ def download_game_api(request, jogo_id):
     game = game_for_download(request.user, jogo_id, version, part)
     inline_confirmation = request.data.get('inline_confirmation') is True
     drive_confirmed = inline_confirmation and request.data.get('drive_confirmed') is True
+    packaged = game.retro_drive_key and game.versoes_retro.filter(pk=version).exclude(pacote_verificado='').exists()
     if (inline_confirmation and not drive_confirmed and not settings.GOOGLE_DRIVE_API_KEY
-            and (game.retro_drive_key or drive_file(game.link_download))):
+            and not packaged and (game.retro_drive_key or drive_file(game.link_download))):
         return Response({'requires_confirmation': True}, headers={'Cache-Control': 'private, no-store'})
 
     ticket = signing.dumps({'user': request.user.pk, 'game': jogo_id, 'version': version, 'part': part,

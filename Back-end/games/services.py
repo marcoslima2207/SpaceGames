@@ -16,7 +16,8 @@ from .progression import award_xp
 
 def game_for_download(user, game_id, version_id=None, part=None):
     game = get_object_or_404(Jogo.objects.publicos(), pk=game_id)
-    if game.plataforma_id and not settings.RETRO_DOWNLOADS_ENABLED:
+    if (game.plataforma_id and not settings.RETRO_DOWNLOADS_ENABLED
+            and not game.versoes_retro.filter(status='approved', disponivel=True, download_liberado=True).exists()):
         raise PermissionDenied('Os downloads Retro estão desativados até a revisão.')
     if not Biblioteca.objects.filter(usuario=user, jogo=game).exists():
         raise PermissionDenied('Adicione o jogo à sua biblioteca para baixar.')
@@ -33,6 +34,8 @@ def version_file(game, version_id, part):
     if type(version_id) is not int or version_id < 1 or type(part) is not int or part < 1:
         raise Http404('Selecione uma versão e um arquivo disponível.')
     version = get_object_or_404(VersaoRetro, jogo=game, pk=version_id, status='approved', disponivel=True)
+    if not (settings.RETRO_DOWNLOADS_ENABLED or version.download_liberado):
+        raise PermissionDenied('Esta versão Retro ainda está em revisão.')
     if not version.licenca.strip() or not version.fonte_licenca or (
         version.integridade and not version.integridade_confirmada
     ):
@@ -47,9 +50,19 @@ def download_game(user, game_id, *, confirmation_url=None, confirmed=False, vers
     game = game_for_download(user, game_id, version_id, part)
     if game.retro_drive_key:
         file = version_file(game, version_id, part)
-        query = '?' + urlencode({'resourcekey': file.resource_key}) if file.resource_key else ''
-        origin = SimpleNamespace(titulo=game.titulo, link_download=f'https://drive.google.com/file/d/{file.drive_id}/view{query}')
-        response = drive_download(origin, confirmation_url=confirmation_url, confirmed=confirmed)
+        version = file.versoes.get(jogo=game, pk=version_id)
+        if version.pacote_verificado:
+            name = Path(version.pacote_verificado).name
+            path = Path(__file__).with_name('verified_retro') / name
+            try:
+                installation = path.open('rb')
+            except FileNotFoundError as error:
+                raise Http404('O pacote verificado está indisponível.') from error
+            response = FileResponse(installation, as_attachment=True, filename=name)
+        else:
+            query = '?' + urlencode({'resourcekey': file.resource_key}) if file.resource_key else ''
+            origin = SimpleNamespace(titulo=game.titulo, link_download=f'https://drive.google.com/file/d/{file.drive_id}/view{query}')
+            response = drive_download(origin, confirmation_url=confirmation_url, confirmed=confirmed)
     elif game.arquivo_instalacao:
         try:
             installation = game.arquivo_instalacao.open('rb')

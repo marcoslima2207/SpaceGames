@@ -30,10 +30,12 @@ class JogoSerializer(serializers.ModelSerializer):
         return f'{slugify(obj.titulo) or "jogo"}-{obj.pk}' if not obj.plataforma_id else None
 
     def get_download_disponivel(self, obj):
-        if self.get_preview_only(obj) or (obj.plataforma_id and not settings.RETRO_DOWNLOADS_ENABLED):
+        if self.get_preview_only(obj):
             return False
         if obj.retro_drive_key:
             return bool(self._versions(obj)) if self.context.get('retro_detail') else False
+        if obj.plataforma_id and not settings.RETRO_DOWNLOADS_ENABLED:
+            return False
         return bool(obj.arquivo_instalacao or drive_file(obj.link_download))
 
     def _versions(self, obj):
@@ -44,6 +46,8 @@ class JogoSerializer(serializers.ModelSerializer):
             return cache[obj.pk]
         result = []
         versions = obj.versoes_retro.filter(status='approved', disponivel=True).prefetch_related('arquivos')
+        if not settings.RETRO_DOWNLOADS_ENABLED:
+            versions = versions.filter(download_liberado=True)
         for version in versions:
             files = sorted(version.arquivos.all(), key=lambda f: (f.nome, f.drive_id))
             if not (version.licenca.strip() and version.fonte_licenca and files
@@ -54,7 +58,8 @@ class JogoSerializer(serializers.ModelSerializer):
                 'id': version.pk, 'nome_original': version.nome_original, 'regiao': version.regiao,
                 'idioma': version.idioma, 'revisao': version.revisao, 'formato': version.formato,
                 'tamanho': version.tamanho, 'licenca': version.licenca, 'fonte_licenca': version.fonte_licenca,
-                'arquivos': [{'indice': index, 'nome': file.nome, 'tamanho': file.tamanho}
+                'arquivos': [{'indice': index, 'nome': version.pacote_verificado or file.nome,
+                              'tamanho': None if version.pacote_verificado else file.tamanho}
                              for index, file in enumerate(files, 1)],
             })
         cache[obj.pk] = result
@@ -63,7 +68,7 @@ class JogoSerializer(serializers.ModelSerializer):
     def get_versoes(self, obj):
         return self._versions(obj) if (
             obj.retro_drive_key and self.context.get('retro_detail')
-            and settings.RETRO_DOWNLOADS_ENABLED and not self.get_preview_only(obj)
+            and not self.get_preview_only(obj)
         ) else []
 
     @staticmethod
