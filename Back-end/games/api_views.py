@@ -37,6 +37,7 @@ from .serializers import (
     AccountUpdateSerializer,
 )
 from .progression import PILOTS, PILOT_CATALOG, award_xp, mission_reference, player_progress
+from .drive_download import drive_file
 from .services import acquire_game, checkout_demo, download_game, game_for_download, toggle_favorite
 
 from .permissions import (
@@ -429,8 +430,15 @@ def download_game_api(request, jogo_id):
     if request.method == 'GET':
         return download_game(request.user, jogo_id)
     version, part = request.data.get('version'), request.data.get('part')
-    game_for_download(request.user, jogo_id, version, part)
-    ticket = signing.dumps({'user': request.user.pk, 'game': jogo_id, 'version': version, 'part': part},
+    game = game_for_download(request.user, jogo_id, version, part)
+    inline_confirmation = request.data.get('inline_confirmation') is True
+    drive_confirmed = inline_confirmation and request.data.get('drive_confirmed') is True
+    if (inline_confirmation and not drive_confirmed and not settings.GOOGLE_DRIVE_API_KEY
+            and (game.retro_drive_key or drive_file(game.link_download))):
+        return Response({'requires_confirmation': True}, headers={'Cache-Control': 'private, no-store'})
+
+    ticket = signing.dumps({'user': request.user.pk, 'game': jogo_id, 'version': version, 'part': part,
+                            'drive_confirmed': drive_confirmed},
                            salt=_DOWNLOAD_TICKET_SALT)
     path = reverse('download_game_file', kwargs={'jogo_id': jogo_id})
     response = Response({'path': f'{path}?ticket={ticket}'})
@@ -452,7 +460,7 @@ def download_game_file(request, jogo_id):
     return download_game(
         user, jogo_id,
         confirmation_url=f'?{confirmation_query}',
-        confirmed=request.GET.get('confirm_drive') == '1',
+        confirmed=ticket.get('drive_confirmed') is True or request.GET.get('confirm_drive') == '1',
         version_id=ticket.get('version'), part=ticket.get('part'),
     )
 

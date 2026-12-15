@@ -1,3 +1,4 @@
+from django.http import HttpResponse
 from base64 import b64decode
 from datetime import date
 from io import BytesIO
@@ -258,6 +259,24 @@ class AccountSecurityTests(TestCase):
                 'https://drive.usercontent.google.com/download'
                 '?id=public-test-id&export=download&confirm=t&uuid=drive-confirmation-token&resourcekey=test-key',
             )
+
+    @override_settings(GOOGLE_DRIVE_API_KEY='')
+    def test_download_confirmation_stays_in_the_angular_page(self):
+        Biblioteca.objects.create(usuario=self.owner, jogo=self.game)
+        self.client.force_authenticate(self.owner)
+        endpoint = f'/api/jogos/{self.game.pk}/download/'
+
+        response = self.client.post(endpoint, {'inline_confirmation': True}, format='json')
+        self.assertEqual(response.json(), {'requires_confirmation': True})
+
+        response = self.client.post(
+            endpoint, {'inline_confirmation': True, 'drive_confirmed': True}, format='json',
+        )
+        self.client.force_authenticate(user=None)
+        with patch('games.api_views.download_game') as download:
+            download.return_value = HttpResponse()
+            self.assertEqual(self.client.get(response.json()['path']).status_code, 200)
+            self.assertTrue(download.call_args.kwargs['confirmed'])
 
     @override_settings(GOOGLE_DRIVE_API_KEY='')
     def test_drive_html_is_not_served_as_a_game(self):

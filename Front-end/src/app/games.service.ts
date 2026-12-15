@@ -232,8 +232,12 @@ export class GamesService {
     }, { headers: this.authHeaders() });
   }
 
-  prepareDownload(gameId: number, selected?: { version: number; part: number }): Observable<{ path: string }> {
-    return this.http.post<{ path: string }>(API_URL + '/api/jogos/' + gameId + '/download/', selected || {}, { headers: this.authHeaders() });
+  prepareDownload(gameId: number, selected?: { version: number; part: number }, driveConfirmed = false) {
+    return this.http.post<{ path: string; requires_confirmation?: never } | { requires_confirmation: true }>(
+      API_URL + '/api/jogos/' + gameId + '/download/',
+      { ...selected, inline_confirmation: true, drive_confirmed: driveConfirmed },
+      { headers: this.authHeaders() },
+    );
   }
 
   removeFromCart(itemId: number): Observable<unknown> {

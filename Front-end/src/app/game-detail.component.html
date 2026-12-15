@@ -97,6 +97,16 @@
           @if (!current.showcase_only && !current.preview_only && !owned() && current.gratuito && current.download_disponivel) {
             <p class="game-note">Adicione à biblioteca para baixar direto pelo SpaceGames.</p>
           }
+          @if (downloadConfirmation()) {
+            <section class="game-notice" aria-labelledby="download-confirm-title">
+              <strong id="download-confirm-title">Confirmar download</strong>
+              <p class="game-note" role="status">O Google Drive pode não conseguir verificar arquivos grandes. Confirme para baixar apenas se confiar na origem do arquivo.</p>
+              <div class="game-actions">
+                <button class="game-primary" type="button" (click)="downloadGame(true)">Confirmar e baixar</button>
+                <button class="game-secondary" type="button" (click)="downloadConfirmation.set(false)">Cancelar</button>
+              </div>
+            </section>
+          }
           @if (message()) { <p class="game-notice" role="status">{{ message() }}</p> }
         </div>
       </section>

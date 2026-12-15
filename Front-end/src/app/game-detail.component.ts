@@ -41,6 +41,7 @@ export class GameDetailComponent implements OnInit {
   readonly reviewError = signal(false);
   readonly reviewMessage = signal('');
   readonly downloading = signal(false);
+  readonly downloadConfirmation = signal(false);
   readonly selectedVersion = signal<number | undefined>(undefined);
   readonly selectedPart = signal(1);
   readonly version = computed(() => this.game()?.versoes?.find(item => item.id === this.selectedVersion()));
@@ -95,6 +96,7 @@ export class GameDetailComponent implements OnInit {
         this.pending.set(null);
         this.savingReview.set(false);
         this.downloading.set(false);
+        this.downloadConfirmation.set(false);
         const slug = params.get('slug');
         const games = this.retro ? this.gamesService.getRetroGames() : this.gamesService.getGames();
         const selection = this.retro && slug ? this.gamesService.getRetroGame(slug).pipe(
@@ -156,19 +158,24 @@ export class GameDetailComponent implements OnInit {
     (next === 'about' ? about : reviews).focus();
   }
 
-  downloadGame(): void {
+  downloadGame(driveConfirmed = false): void {
     const current = this.game();
     if (!current || this.downloading() || !this.requireSession()) return;
     this.downloading.set(true);
+    this.downloadConfirmation.set(false);
     this.message.set('');
     const choice = this.version();
-    this.gamesService.prepareDownload(current.id, choice ? { version: choice.id, part: this.selectedPart() } : undefined).subscribe({
-      next: ({ path }) => {
+    this.gamesService.prepareDownload(current.id, choice ? { version: choice.id, part: this.selectedPart() } : undefined, driveConfirmed).subscribe({
+      next: result => {
         if (this.game()?.id !== current.id) return;
         this.downloading.set(false);
+        if (result.requires_confirmation) {
+          this.downloadConfirmation.set(true);
+          return;
+        }
         try {
           const origin = API_URL || window.location.origin;
-          const url = new URL(path, origin);
+          const url = new URL(result.path, origin);
           if (url.origin !== origin || url.pathname !== '/api/jogos/' + current.id + '/download/arquivo/') {
             throw new Error('Link de download inválido.');
           }
