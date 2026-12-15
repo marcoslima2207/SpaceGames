@@ -1,4 +1,4 @@
-<section class="retro-page">
+<section class="retro-page" [class.console-page]="mode === 'consoles'">
   @if (mode === 'home') {
     <header class="retro-banner">
       <h1>SpaceGames Retro</h1>
@@ -11,10 +11,16 @@
         <a class="secondary-button" routerLink="/retro/emulators">Central de emuladores</a>
       </nav>
     </header>
+  } @else if (mode === 'consoles') {
+    <header class="retro-banner console-heading">
+      <a class="console-kicker" routerLink="/retro">SpaceGames Retro</a>
+      <h1>Consoles</h1>
+      <p>Escolha uma plataforma para explorar seus jogos.</p>
+    </header>
   } @else {
-    <h1>{{ mode === 'consoles' ? 'Consoles' : mode === 'emulators' ? 'Central de emuladores' : mode === 'platform' ? (platform()?.nome || 'Console') : 'Jogos retrô' }}</h1>
+    <h1>{{ mode === 'emulators' ? 'Central de emuladores' : mode === 'platform' ? (platform()?.nome || 'Console') : 'Jogos retrô' }}</h1>
     @if (platform()?.descricao) { <p>{{ platform()?.descricao }}</p> }
-    @if (platform()?.imagem_url; as cover) { <img class="platform-cover" [src]="cover" alt=""> }
+    @if (platform(); as selected) { <sg-retro-cover class="platform-cover" [coverKey]="selected.slug" [src]="selected.imagem_url" /> }
     @if (platform()) {
       <p>Alguns emuladores exigem arquivos auxiliares. Consulte o guia do emulador e use cópias de BIOS ou firmware obtidas legalmente.</p>
     }
@@ -36,10 +42,12 @@
       @if (mode === 'home') { <h2>Escolha um console</h2> }
       <div class="console-grid" [class.console-strip]="mode === 'home'">
         @for (item of platforms(); track item.slug) {
-          <a class="retro-card" [routerLink]="['/retro/platform', item.slug]">
-            @if (item.imagem_url) { <img [src]="item.imagem_url" loading="lazy" alt=""> }
-            <strong>{{ item.nome }}</strong>
-            <span>{{ item.total }} {{ item.total === 1 ? 'jogo' : 'jogos' }}</span>
+          <a class="retro-card console-card" [routerLink]="['/retro/platform', item.slug]">
+            <sg-retro-cover [coverKey]="item.slug" [src]="item.imagem_url" />
+            <div class="console-card-copy">
+              <strong>{{ item.nome }}</strong>
+              <span>{{ item.total }} {{ item.total === 1 ? 'jogo' : 'jogos' }}</span>
+            </div>
           </a>
         }
       </div>

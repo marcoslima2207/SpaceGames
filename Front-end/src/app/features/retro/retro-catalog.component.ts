@@ -6,10 +6,11 @@ import { combineLatest, forkJoin, of, switchMap, catchError } from 'rxjs';
 import { Emulator, Game, GamesService, Platform, gameRoute } from '../../games.service';
 import { ImageDirective } from '../../image.directive';
 import { gameImageUrl } from '../../game-image';
+import { RetroCoverComponent } from './retro-cover.component';
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, ImageDirective],
+  imports: [FormsModule, RouterLink, ImageDirective, RetroCoverComponent],
   templateUrl: './retro-catalog.component.html',
   styleUrl: './retro-catalog.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush

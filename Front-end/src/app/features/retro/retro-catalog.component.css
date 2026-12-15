@@ -28,3 +28,18 @@ a.retro-card { text-decoration: none; }
 .retro-placeholder { display: grid; place-items: center; color: #d9fff6; font: 700 .75rem monospace; }
 .retro-preview-note { border-left: .25rem solid #51b4a5; padding: .7rem 1rem; }
 .retro-card img { height: clamp(8rem, 12vw, 12rem); object-fit: contain; }
+
+.console-heading { margin-bottom: 1.5rem; border-color: #6b628d; border-radius: .15rem; }
+.console-kicker { display: inline-block; margin-bottom: .7rem; color: #8bf5da; font: 700 .76rem ui-monospace, Consolas, monospace; text-transform: uppercase; letter-spacing: .12em; }
+.console-heading p { margin: 0; }
+.console-grid { gap: .85rem; }
+.console-card { overflow: hidden; padding: 0; gap: 0; align-content: stretch; grid-template-rows: auto 1fr; border-radius: .25rem; background: var(--surface); }
+.console-card-copy { display: grid; align-content: start; gap: .3rem; padding: .6rem .72rem; border-top: 1px solid var(--line); }
+.console-card-copy strong { font-size: .9rem; overflow-wrap: anywhere; }
+.console-card-copy span { color: var(--muted); font: .74rem ui-monospace, Consolas, monospace; }
+@media (min-width: 54rem) {
+  .console-page .console-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (max-width: 46rem) {
+  .console-page .console-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
