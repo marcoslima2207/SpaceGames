@@ -58,3 +58,26 @@ a.retro-card { text-decoration: none; }
 @media (min-width: 25rem) and (max-width: 46rem) {
   .emulator-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.retro-terminal {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  align-items: center;
+  gap: 1.5rem;
+  border-color: #6b628d;
+  border-radius: .15rem;
+  background: radial-gradient(circle, #c6a7fc30 1px, transparent 1.5px) 0 0 / 17px 17px,
+    radial-gradient(ellipse at 95% 2%, #31536c, transparent 62%), linear-gradient(115deg, #221733, #151d3a);
+}
+.hero-copy em { color: #8bf5da; font-style: normal; }
+.retro-terminal .secondary-button { color: #f4f0ff; border-color: #aba0c8; }
+.retro-section-label {
+  display: flex; align-items: center; gap: .65rem; margin-bottom: .75rem; color: #8bf5da;
+  font: 700 .76rem/1.4 ui-monospace, Consolas, monospace; letter-spacing: .12em; text-transform: uppercase;
+}
+.retro-section-label span { width: .5rem; height: .5rem; background: currentColor; box-shadow: .2rem .2rem #5d429d; }
+.hero-art { width: 100%; max-width: 25rem; justify-self: end; border: 1px solid #8bf5da83; box-shadow: .3rem .3rem #0e1025; }
+@media (max-width: 46rem) {
+  .retro-terminal { grid-template-columns: 1fr; }
+  .hero-art { justify-self: start; }
+}

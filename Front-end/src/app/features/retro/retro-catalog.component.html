@@ -1,15 +1,19 @@
 <section class="retro-page" [class.console-page]="mode === 'consoles'">
   @if (mode === 'home') {
-    <header class="retro-banner">
-      <h1>SpaceGames Retro</h1>
-      <p>Explore jogos por console e encontre o emulador certo para sua próxima partida.</p>
-      <nav class="retro-links" aria-label="Atalhos Retro">
+    <header class="retro-banner retro-terminal">
+      <div class="hero-copy">
+      <div class="retro-section-label"><span></span> SpaceGames Retro</div>
+      <h1>De volta ao <em>arcade.</em></h1>
+      <p>Explore clássicos por console e encontre o emulador certo para jogar.</p>
+      <nav class="retro-links hero-links" aria-label="Atalhos Retro">
         <a class="primary-button" routerLink="/retro/games">Todos os jogos</a>
         @if (!showcase()) {
           <a class="secondary-button" routerLink="/retro/games" [queryParams]="{ sort: 'popular' }">Mais baixados</a>
         }
         <a class="secondary-button" routerLink="/retro/emulators">Central de emuladores</a>
       </nav>
+      </div>
+      <sg-retro-cover class="hero-art" coverKey="arcade" />
     </header>
   } @else if (mode === 'consoles') {
     <header class="retro-banner console-heading">
