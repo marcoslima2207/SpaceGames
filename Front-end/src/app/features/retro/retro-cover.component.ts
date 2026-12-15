@@ -22,6 +22,11 @@ const consoleSheets = [
 const referenceWidth = 2304;
 const referenceHeight = 1728;
 
+const emulators = [
+  'dolphin', 'duckstation', 'finalburn neo', 'flycast', 'mame', 'melonds', 'mgba', 'mesen',
+  'pcsx2', 'ppsspp', 'retroarch', 'sameboy', 'snes9x',
+];
+
 @Component({
   selector: 'sg-retro-cover',
   standalone: true,
@@ -49,11 +54,22 @@ const referenceHeight = 1728;
 })
 export class RetroCoverComponent {
   readonly coverKey = input.required<string>();
+  readonly kind = input<'console' | 'emulator'>('console');
   readonly src = input<string>();
   readonly failedImage = signal<string | undefined>(undefined);
 
   private readonly key = computed(() => this.coverKey().trim().toLowerCase());
   readonly referenceArt = computed(() => {
+    if (this.kind() === 'emulator') {
+      const match = emulators.indexOf(this.key());
+      const index = match === -1 ? 13 : match;
+      return {
+        image: 'url("assets/retro-art/emulators.webp")',
+        aspectRatio: '1',
+        size: '400% 400%',
+        position: `${index % 4 * (100 / 3)}% ${Math.floor(index / 4) * (100 / 3)}%`,
+      };
+    }
 
     for (const [sheetIndex, sheet] of consoleSheets.entries()) {
       const index = sheet.keys.indexOf(this.key());

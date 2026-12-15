@@ -17,8 +17,14 @@
       <h1>Consoles</h1>
       <p>Escolha uma plataforma para explorar seus jogos.</p>
     </header>
+  } @else if (mode === 'emulators') {
+    <header class="retro-banner console-heading">
+      <a class="console-kicker" routerLink="/retro">SpaceGames Retro</a>
+      <h1>Central de emuladores</h1>
+      <p>Encontre um emulador compatível com seu sistema e consulte o guia de configuração.</p>
+    </header>
   } @else {
-    <h1>{{ mode === 'emulators' ? 'Central de emuladores' : mode === 'platform' ? (platform()?.nome || 'Console') : 'Jogos retrô' }}</h1>
+    <h1>{{ mode === 'platform' ? (platform()?.nome || 'Console') : 'Jogos retrô' }}</h1>
     @if (platform()?.descricao) { <p>{{ platform()?.descricao }}</p> }
     @if (platform(); as selected) { <sg-retro-cover class="platform-cover" [coverKey]="selected.slug" [src]="selected.imagem_url" /> }
     @if (platform()) {
@@ -53,16 +59,25 @@
       </div>
     }
     @if (mode === 'emulators') {
-      <nav class="retro-links" aria-label="Filtrar emuladores por console">
-        <a class="secondary-button" routerLink="/retro/emulators">Todos os emuladores</a>
-        @if (console) { <a [routerLink]="['/retro/platform', console]">Ver jogos deste console →</a> }
-      </nav>
-      <div class="retro-grid">
+      @if (console) {
+        <nav class="retro-links" aria-label="Filtrar emuladores por console">
+          <a class="secondary-button" routerLink="/retro/emulators">Todos os emuladores</a>
+          <a [routerLink]="['/retro/platform', console]">Ver jogos deste console →</a>
+        </nav>
+      }
+      <div class="emulator-grid">
         @for (emulator of emulators(); track emulator.nome) {
-          <article class="retro-card"><h2>{{ emulator.nome }}</h2><p>{{ emulator.sistemas }}</p>
-            @if (emulator.plataformas.length) { <p>{{ emulator.plataformas.join(', ') }}</p> }
-            <a [href]="emulator.site" target="_blank" rel="noopener noreferrer">Site oficial</a>
-            <a [href]="emulator.guia" target="_blank" rel="noopener noreferrer">Guia de configuração</a>
+          <article class="retro-card emulator-card">
+            <sg-retro-cover kind="emulator" [coverKey]="emulator.nome" />
+            <div class="card-copy">
+              <h2>{{ emulator.nome }}</h2>
+              <p class="emulator-systems">{{ emulator.sistemas }}</p>
+              @if (emulator.plataformas.length) { <p>{{ emulator.plataformas.join(', ') }}</p> }
+              <div class="emulator-actions">
+                <a class="official-link" [href]="emulator.site" target="_blank" rel="noopener noreferrer">Site oficial <span aria-hidden="true">↗</span></a>
+                <a [href]="emulator.guia" target="_blank" rel="noopener noreferrer">Guia <span aria-hidden="true">↗</span></a>
+              </div>
+            </div>
           </article>
         } @empty { <p>Nenhum emulador listado para este console.</p> }
       </div>

@@ -43,3 +43,18 @@ a.retro-card { text-decoration: none; }
 @media (max-width: 46rem) {
   .console-page .console-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.emulator-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: .85rem; }
+.emulator-card { overflow: hidden; padding: 0; gap: 0; align-content: stretch; grid-template-rows: auto 1fr; border-radius: .25rem; background: var(--surface); }
+.emulator-card .card-copy { display: flex; flex-direction: column; gap: .55rem; min-width: 0; padding: .85rem; border-top: 1px solid var(--line); }
+.emulator-card :is(h2, p) { margin: 0; overflow-wrap: anywhere; }
+.emulator-card h2 { font-size: 1rem; }
+.emulator-card p { color: var(--muted); font-size: .8rem; line-height: 1.4; }
+.emulator-card .emulator-systems { font-family: ui-monospace, Consolas, monospace; }
+.emulator-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: auto; padding-top: .35rem; }
+.emulator-actions a { padding: .4rem .52rem; border: 1px solid var(--line); font-size: .77rem; text-decoration: none; }
+.emulator-actions a:hover { border-color: var(--teal); }
+.emulator-actions .official-link { color: var(--teal); }
+@media (min-width: 25rem) and (max-width: 46rem) {
+  .emulator-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
