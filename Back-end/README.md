@@ -195,4 +195,6 @@ O importador vincula capas por título e plataforma e mantém versões da mesma 
 
 Os downloads Retro ficam desativados por padrão com `RETRO_DOWNLOADS_ENABLED=false`. Mantenha a configuração até concluir a revisão. A opção `RETRO_LOCAL_PREVIEW` fica restrita às configurações locais de desenvolvimento e só exibe os rascunhos em loopback.
 
+A vitrine pública de consulta usa `fixtures/retro-showcase.json` e é habilitada por padrão no Render com `RETRO_SHOWCASE_ENABLED`. O arquivo contém títulos, plataformas, categorias, regiões e referências a miniaturas públicas do Drive. Os identificadores de ROMs e as URLs de download ficam no inventário local. Defina `RETRO_SHOWCASE_ENABLED=false` para voltar a exibir os jogos aprovados do banco quando a revisão terminar.
+
 Execute `python manage.py test` para validar a API, a conta compartilhada, a recuperação de senha e o importador. No frontend, `npm run build -- --base-href /SpaceGames/` gera o pacote do GitHub Pages.

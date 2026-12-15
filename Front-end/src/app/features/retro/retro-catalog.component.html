@@ -5,7 +5,9 @@
       <p>Explore jogos por console e encontre o emulador certo para sua próxima partida.</p>
       <nav class="retro-links" aria-label="Atalhos Retro">
         <a class="primary-button" routerLink="/retro/games">Todos os jogos</a>
-        <a class="secondary-button" routerLink="/retro/games" [queryParams]="{ sort: 'popular' }">Mais baixados</a>
+        @if (!showcase()) {
+          <a class="secondary-button" routerLink="/retro/games" [queryParams]="{ sort: 'popular' }">Mais baixados</a>
+        }
         <a class="secondary-button" routerLink="/retro/emulators">Central de emuladores</a>
       </nav>
     </header>
@@ -27,6 +29,8 @@
   } @else {
     @if (localPreview()) {
       <p class="retro-preview-note"><strong>Prévia local</strong> · Capas pendentes de revisão. Downloads desativados.</p>
+    } @else if (showcase()) {
+      <p class="retro-preview-note"><strong>Catálogo para consulta</strong> · Downloads desativados até a revisão.</p>
     }
     @if (mode === 'home' || mode === 'consoles') {
       @if (mode === 'home') { <h2>Escolha um console</h2> }
@@ -64,9 +68,9 @@
             @for (item of platforms(); track item.slug) { <option [value]="item.slug">{{ item.nome }}</option> }
           </select>
         </label>
-        <label>Ordenar
+        @if (!showcase()) { <label>Ordenar
           <select name="sort" [(ngModel)]="sort"><option value="">Mais recentes</option><option value="popular">Mais baixados</option></select>
-        </label>
+        </label> }
         @if (categories().length) {
           <label>Categoria
             <select name="category" [(ngModel)]="category">
@@ -95,13 +99,13 @@
             @for (game of featured(); track game.id) { <a class="retro-card" [routerLink]="gameRoute(game)">{{ game.titulo }}</a> }
           </div>
         }
-        @if (popular().length) {
+        @if (!showcase() && popular().length) {
           <h2>Mais baixados</h2>
           <div class="retro-grid">
             @for (game of popular().slice(0, 4); track game.id) { <a class="retro-card" [routerLink]="gameRoute(game)">{{ game.titulo }}</a> }
           </div>
         }
-        <h2>Adicionados recentemente</h2>
+        <h2>{{ showcase() ? 'Jogos do catálogo' : 'Adicionados recentemente' }}</h2>
       }
       <div class="retro-grid">
         @for (game of mode === 'home' ? games().slice(0, 8) : games(); track game.id) {

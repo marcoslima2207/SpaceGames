@@ -14,6 +14,25 @@ from .retro_import import parse_filename, persist_inventory
 class RetroImportTest(TestCase):
     root = 'test-folder'
 
+    @override_settings(RETRO_SHOWCASE_ENABLED=True, RETRO_DOWNLOADS_ENABLED=False)
+    def test_public_showcase_lists_and_filters_metadata_without_downloads(self):
+        client = APIClient()
+        response = client.get('/api/retro/games/', {'page': 1, 'q': 'Super Mario All-Stars', 'platform': 'super-nintendo'})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data['showcase'])
+        game = response.data['results'][0]
+        self.assertTrue(game['showcase_only'])
+        self.assertFalse(game['download_disponivel'])
+        self.assertLess(game['id'], 0)
+        self.assertTrue(game['imagem_url_publica'].startswith('https://drive.google.com/thumbnail?'))
+        self.assertNotIn('link_download', game)
+        self.assertNotIn('versoes', game)
+        detail = client.get(f"/api/retro/games/{game['slug_retro']}/")
+        self.assertEqual(detail.data, game)
+        user = User.objects.create_user('showcase-player')
+        client.force_authenticate(user=user)
+        self.assertEqual(client.post(f"/api/jogos/{game['id']}/download/").status_code, 404)
+
     @override_settings(DEBUG=True, RETRO_LOCAL_PREVIEW=True, ALLOWED_HOSTS=['localhost', 'testserver'])
     def test_drafts_and_unapproved_covers_are_visible_only_in_loopback_preview(self):
         self.audit([

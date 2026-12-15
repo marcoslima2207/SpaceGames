@@ -13,11 +13,13 @@ from django.db import IntegrityError, transaction
 from django.conf import settings
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.utils.dateparse import parse_date
+from django.http import Http404
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser, SAFE_METHODS
 from rest_framework.pagination import PageNumberPagination
+from .retro_showcase import catalog_snapshot, filter_snapshot, snapshot_categories, snapshot_platform_counts
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 
@@ -233,6 +235,20 @@ def downloads_api(request):
 @permission_classes([AllowAny])
 def retro_catalog_api(request, slug=None):
     preview = _local_retro_preview(request)
+    if _public_retro_showcase(request):
+        if slug:
+            entry = catalog_snapshot().get(slug)
+            if entry is None:
+                raise Http404
+            return Response(entry)
+        entries = filter_snapshot(request.query_params)
+        if 'page' not in request.query_params:
+            return Response(entries[:24])
+        pager = PageNumberPagination()
+        pager.page_size = 24
+        response = pager.get_paginated_response(pager.paginate_queryset(entries, request))
+        response.data['showcase'] = True
+        return response
     games = _retro_games(request).select_related('categoria', 'plataforma')
     context = {'request': request, 'retro_preview': preview}
     if preview:
@@ -282,9 +298,19 @@ def _retro_games(request):
     return Jogo.objects.retro()
 
 
+def _public_retro_showcase(request):
+    return settings.RETRO_SHOWCASE_ENABLED and not _local_retro_preview(request)
+
+
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def platforms_api(request):
+    if _public_retro_showcase(request):
+        counts = snapshot_platform_counts()
+        return Response([
+            {**platform, 'total': counts[platform['slug']]}
+            for platform in Plataforma.objects.values('nome', 'slug', 'descricao', 'imagem_url')
+        ])
     platforms = Plataforma.objects.annotate(total=Count('jogos', filter=Q(jogos__in=_retro_games(request))))
     return Response(list(platforms.values('nome', 'slug', 'descricao', 'imagem_url', 'total')))
 
@@ -292,6 +318,8 @@ def platforms_api(request):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def retro_categories_api(request):
+    if _public_retro_showcase(request):
+        return Response(snapshot_categories())
     categories = Categoria.objects.filter(jogos__in=_retro_games(request)).distinct()
     return Response(list(categories.values('nome', 'slug')))
 

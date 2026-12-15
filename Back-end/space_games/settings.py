@@ -95,6 +95,9 @@ CSRF_COOKIE_SECURE = not DEBUG
 CORS_EXPOSE_HEADERS = ['Content-Disposition']
 GOOGLE_DRIVE_API_KEY = os.getenv('GOOGLE_DRIVE_API_KEY', '').strip()
 RETRO_DOWNLOADS_ENABLED = os.getenv('RETRO_DOWNLOADS_ENABLED', 'false').strip().lower() == 'true'
+RETRO_SHOWCASE_ENABLED = os.getenv(
+    'RETRO_SHOWCASE_ENABLED', 'true' if os.getenv('RENDER') == 'true' else 'false',
+).strip().lower() == 'true'
 DEMO_CHECKOUT_ENABLED = os.getenv('DEMO_CHECKOUT_ENABLED', 'true').lower() == 'true'
 
 AUTH_PASSWORD_VALIDATORS = [

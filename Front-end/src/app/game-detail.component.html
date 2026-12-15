@@ -29,13 +29,15 @@
           <h1 id="game-title">{{ current.titulo }}</h1>
           <div class="game-meta">
             @if (current.ano_lancamento) { <span>{{ current.ano_lancamento }}</span> }
-            <button type="button" (click)="showReviews(reviewsTab)">
+            <button type="button" [hidden]="current.showcase_only" (click)="showReviews(reviewsTab)">
               <b aria-hidden="true">★</b>
               {{ reviewAverage() ? formatRating(reviewAverage()) + ' / 5' : 'Ver avaliações' }}
               <span aria-hidden="true">↓</span>
             </button>
           </div>
-          @if (current.preview_only) {
+          @if (current.showcase_only) {
+            <p class="game-note">Downloads desativados até a revisão.</p>
+          } @else if (current.preview_only) {
             <p class="game-note">Prévia local · Jogo importado para revisão. Downloads e ações da conta estão desativados.</p>
           } @else {
           <div class="game-purchase">
@@ -92,7 +94,7 @@
             </div>
           </div>
           }
-          @if (!current.preview_only && !owned() && current.gratuito && current.download_disponivel) {
+          @if (!current.showcase_only && !current.preview_only && !owned() && current.gratuito && current.download_disponivel) {
             <p class="game-note">Adicione à biblioteca para baixar direto pelo SpaceGames.</p>
           }
           @if (message()) { <p class="game-notice" role="status">{{ message() }}</p> }
@@ -108,7 +110,7 @@
               [attr.aria-selected]="tab() === 'about'" [attr.tabindex]="tab() === 'about' ? 0 : -1"
               (click)="tab.set('about')">Sobre o jogo</button>
             <button #reviewsTab type="button" role="tab" id="game-reviews-tab" aria-controls="game-reviews"
-              [attr.aria-selected]="tab() === 'reviews'" [attr.tabindex]="tab() === 'reviews' ? 0 : -1"
+              [hidden]="current.showcase_only" [attr.aria-selected]="tab() === 'reviews'" [attr.tabindex]="tab() === 'reviews' ? 0 : -1"
               (click)="tab.set('reviews')">Avaliações <span>{{ reviews().length }}</span></button>
           </div>
           <div class="game-tab-body" id="game-about" role="tabpanel" aria-labelledby="game-about-tab" tabindex="0"
@@ -125,7 +127,7 @@
                 @if (current.idioma) { <dt>Idioma</dt><dd>{{ current.idioma }}</dd> }
                 @if (current.formato) { <dt>Formato</dt><dd>{{ current.formato }}</dd> }
                 @if (current.tamanho_bytes) { <dt>Tamanho</dt><dd>{{ (current.tamanho_bytes / 1048576).toFixed(1) }} MB</dd> }
-                <dt>Licença de distribuição</dt><dd>{{ current.licenca }}</dd>
+                @if (current.licenca) { <dt>Licença de distribuição</dt><dd>{{ current.licenca }}</dd> }
               </dl>
               @if (current.instrucoes) { <h3>Como executar</h3><p class="game-description">{{ current.instrucoes }}</p> }
               <a [routerLink]="['/retro/emulators']" [queryParams]="{ platform: current.plataforma_slug }">Emuladores para {{ current.plataforma_nome }}</a>

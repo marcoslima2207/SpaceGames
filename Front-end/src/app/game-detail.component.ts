@@ -108,7 +108,7 @@ export class GameDetailComponent implements OnInit {
           const game = this.retro ? selection : games?.find(item => slug ? item.slug_pc === slug : item.id === id);
           return forkJoin({
             games: of(games), game: of(game), account: of(account),
-            reviews: game ? this.gamesService.getReviews(game.id).pipe(catchError(() => of(null))) : of([])
+            reviews: game && !game.showcase_only ? this.gamesService.getReviews(game.id).pipe(catchError(() => of(null))) : of([])
           });
         }));
       }),
@@ -147,6 +147,7 @@ export class GameDetailComponent implements OnInit {
   }
 
   navigateTabs(event: KeyboardEvent, about: HTMLButtonElement, reviews: HTMLButtonElement): void {
+    if (this.game()?.showcase_only) return;
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const next = event.key === 'Home' ? 'about' : event.key === 'End' ? 'reviews'
