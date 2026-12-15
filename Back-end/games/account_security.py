@@ -41,6 +41,18 @@ class AccountAuthentication(JWTAuthentication):
 
 
 class AccountTokenPairSerializer(TokenObtainPairSerializer):
+    default_error_messages = {
+        'no_active_account': 'Usuário, e-mail ou senha inválidos.',
+    }
+
+    def validate(self, attrs):
+        identifier = attrs[self.username_field].strip()
+        if '@' in identifier and not User.objects.filter(username=identifier).exists():
+            matches = list(User.objects.filter(email__iexact=identifier).values_list('username', flat=True)[:2])
+            if len(matches) == 1:
+                identifier = matches[0]
+        return super().validate({**attrs, self.username_field: identifier})
+
     @classmethod
     def get_token(cls, user):
         return issue_token(user)

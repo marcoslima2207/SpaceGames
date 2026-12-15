@@ -119,6 +119,26 @@ class AccountSecurityTests(TestCase):
         }
         self.assertEqual(self.client.post('/api/auth/register/', payload).status_code, 201)
 
+    def test_login_accepts_username_and_unique_email(self):
+        self.owner.email = 'Owner@example.com'
+        self.owner.save(update_fields=['email'])
+
+        for identifier in ('owner', ' owner@EXAMPLE.com '):
+            with self.subTest(identifier=identifier):
+                response = self.client.post('/api/token/', {
+                    'username': identifier, 'password': 'Test-password!83',
+                }, format='json')
+                self.assertEqual(response.status_code, 200)
+                self.assertIn('access', response.data)
+
+        self.other.email = self.owner.email
+        self.other.save(update_fields=['email'])
+        response = self.client.post('/api/token/', {
+            'username': self.owner.email, 'password': 'Test-password!83',
+        }, format='json')
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.data['detail'], 'Usuário, e-mail ou senha inválidos.')
+
     def test_catalog_and_account_do_not_expose_download_locations(self):
         for path in ('/api/jogos/', f'/api/jogos/{self.game.pk}/'):
             response = self.client.get(path)

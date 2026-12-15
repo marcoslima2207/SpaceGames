@@ -4,7 +4,10 @@
   <form (ngSubmit)="submit(authForm)" #authForm="ngForm">
     @if (error()) {<p class="form-error">{{ error() }}</p>}
     @if (register) {<label>Nome<input name="name" [(ngModel)]="name" required placeholder="Seu nome"></label>}
-    <label>Usuário<input name="username" [(ngModel)]="username" required autocomplete="username" placeholder="Seu nome de usuário"></label>
+    <label>{{ register ? 'Usuário' : 'Usuário ou e-mail' }}
+      <input name="username" [(ngModel)]="username" required autocomplete="username"
+        [placeholder]="register ? 'Seu nome de usuário' : 'Seu usuário ou e-mail'">
+    </label>
     @if (register) {<label>E-mail<input name="email" [(ngModel)]="email" required type="email" autocomplete="email" placeholder="voce@email.com"></label>}
     <label>Senha<input name="password" [(ngModel)]="password" required type="password" [minlength]="register ? 8 : null" [attr.autocomplete]="register ? 'new-password' : 'current-password'" placeholder="Sua senha"></label>
     @if (register) {<label>Confirmar senha<input name="confirmPassword" [(ngModel)]="confirmPassword" required type="password" autocomplete="new-password" placeholder="Repita sua senha"></label>}

@@ -58,6 +58,10 @@ export class AuthPageComponent {
         void this.router.navigateByUrl(this.next || '/');
       },
       error: (response: { error?: Record<string, string | string[]> | string }) => {
+        if (!this.register && typeof response.error === 'object' && response.error?.['code'] === 'no_active_account') {
+          this.error.set('Usuário, e-mail ou senha inválidos.');
+          return;
+        }
         const detail = typeof response.error === 'string' ? response.error
           : Object.values(response.error || {}).flat().join(' ');
         this.error.set(detail || 'Não foi possível acessar sua conta. Tente novamente.');
