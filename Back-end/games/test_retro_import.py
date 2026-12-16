@@ -52,6 +52,38 @@ class RetroImportTest(TestCase):
         self.assertIn('thumbnail?id=cover', draft['imagem_url_publica'])
         self.assertFalse(draft['download_disponivel'])
 
+    @override_settings(DEBUG=True, RETRO_LOCAL_PREVIEW=True, RETRO_LOCAL_DOWNLOADS=True,
+                       RETRO_DOWNLOADS_ENABLED=False, ALLOWED_HOSTS=['localhost', 'testserver'])
+    def test_pending_drive_download_is_available_only_in_loopback_preview(self):
+        self.audit([self.item('pending', 'Preview Demo.sfc', capabilities={})])
+        version = VersaoRetro.objects.get()
+        game = version.jogo
+        client = APIClient()
+        client.force_authenticate(user=User.objects.create_user('preview-player'))
+        local = {'HTTP_HOST': 'localhost'}
+        remote = {'HTTP_HOST': 'localhost', 'REMOTE_ADDR': '192.0.2.2'}
+        detail = client.get(f'/api/retro/games/{game.slug_retro}/', **local)
+        self.assertTrue(detail.data['download_disponivel'])
+        acquire = f'/api/jogos/{game.pk}/gratuito/'
+        self.assertEqual(client.post(acquire, **remote).status_code, 404)
+        self.assertEqual(client.post(acquire, **local).status_code, 200)
+        download = f'/api/jogos/{game.pk}/download/'
+        payload = {'version': version.pk, 'part': 1}
+        ticket = client.post(download, payload, format='json', **local)
+        self.assertEqual(ticket.status_code, 200)
+        path = ticket.data['path']
+        self.assertEqual(client.get(path, **remote).status_code, 403)
+        with override_settings(RETRO_LOCAL_DOWNLOADS=False):
+            self.assertEqual(client.get(path, **local).status_code, 403)
+        with patch('games.services.drive_download', return_value=FileResponse(
+            BytesIO(b'preview'), as_attachment=True, filename='Preview Demo.sfc'
+        )) as stream:
+            response = client.get(path, **local)
+            self.assertEqual(b''.join(response.streaming_content), b'preview')
+            self.assertIn('/file/d/pending/view', stream.call_args.args[0].link_download)
+        version.refresh_from_db()
+        self.assertEqual(version.status, 'pending')
+
     def item(self, id, name, parts=('games', 'snes'), **kwargs):
         return {
             'id': id, 'name': name, 'mimeType': 'application/octet-stream', 'parts': parts,

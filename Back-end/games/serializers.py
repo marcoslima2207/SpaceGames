@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError
 from django.utils.text import slugify
 from .drive_download import drive_file
 from .models import Jogo, Cliente, Venda, Avaliacao
+from .services import preview_drive_files_available
 
 
 class JogoSerializer(serializers.ModelSerializer):
@@ -24,7 +25,7 @@ class JogoSerializer(serializers.ModelSerializer):
     preview_only = serializers.SerializerMethodField()
 
     def get_preview_only(self, obj):
-        return bool(self.context.get('retro_preview'))
+        return bool(self.context.get('retro_preview') and not self.context.get('retro_preview_downloads'))
 
     def get_slug_pc(self, obj):
         return f'{slugify(obj.titulo) or "jogo"}-{obj.pk}' if not obj.plataforma_id else None
@@ -45,12 +46,19 @@ class JogoSerializer(serializers.ModelSerializer):
         if obj.pk in cache:
             return cache[obj.pk]
         result = []
-        versions = obj.versoes_retro.filter(status='approved', disponivel=True).prefetch_related('arquivos')
-        if not settings.RETRO_DOWNLOADS_ENABLED:
-            versions = versions.filter(download_liberado=True)
+        local_downloads = self.context.get('retro_preview_downloads')
+        versions = obj.versoes_retro.prefetch_related('arquivos')
+        if local_downloads:
+            versions = versions.exclude(status='rejected')
+        else:
+            versions = versions.filter(status='approved', disponivel=True)
+            if not settings.RETRO_DOWNLOADS_ENABLED:
+                versions = versions.filter(download_liberado=True)
         for version in versions:
             files = sorted(version.arquivos.all(), key=lambda f: (f.nome, f.drive_id))
-            if not (version.licenca.strip() and version.fonte_licenca and files
+            if local_downloads and not preview_drive_files_available(files):
+                continue
+            if not local_downloads and not (version.licenca.strip() and version.fonte_licenca and files
                     and (not version.integridade or version.integridade_confirmada)
                     and all(f.presente and f.visibilidade_publica and f.pode_baixar for f in files)):
                 continue
@@ -94,7 +102,7 @@ class JogoSerializer(serializers.ModelSerializer):
         return obj.categoria.nome if obj.categoria else None
 
     def get_imagem_url_publica(self, obj):
-        imagem = (obj.imagem_url or self._drive_image(obj, 'cover', 400, self.get_preview_only(obj))) if not obj.imagem else None
+        imagem = (obj.imagem_url or self._drive_image(obj, 'cover', 400, bool(self.context.get('retro_preview')))) if not obj.imagem else None
         imagem = imagem or obj.get_imagem_url()
         request = self.context.get('request')
         if request and imagem.startswith('/'):

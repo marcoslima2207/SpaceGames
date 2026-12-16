@@ -44,7 +44,9 @@
     <p role="alert">Não foi possível carregar esta área. Atualize a página para tentar novamente.</p>
   } @else {
     @if (localPreview()) {
-      <p class="retro-preview-note"><strong>Prévia local</strong> · Capas pendentes de revisão. Downloads desativados.</p>
+      <p class="retro-preview-note"><strong>Prévia local</strong> · {{ localDownloads()
+        ? 'Downloads disponíveis neste computador quando o Google Drive fornece o arquivo.'
+        : 'Capas pendentes de revisão. Downloads desativados.' }}</p>
     } @else if (showcase()) {
       <p class="retro-preview-note"><strong>Catálogo para consulta</strong> · Downloads desativados até a revisão.</p>
     }

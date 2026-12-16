@@ -171,7 +171,7 @@ export class GamesService {
   }
 
   getRetroPage(filters: { q?: string; platform?: string; sort?: string; category?: string; region?: string; page: string }) {
-    return this.http.get<{ count: number; results: Game[]; preview?: boolean; showcase?: boolean }>(`${API_URL}/api/retro/games/`, { params: this.params(filters) });
+    return this.http.get<{ count: number; results: Game[]; preview?: boolean; preview_downloads?: boolean; showcase?: boolean }>(`${API_URL}/api/retro/games/`, { params: this.params(filters) });
   }
 
   getRetroGame(slug: string): Observable<Game> {

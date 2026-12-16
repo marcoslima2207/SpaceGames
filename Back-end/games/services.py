@@ -14,15 +14,27 @@ from .drive_download import drive_download, drive_file
 from .progression import award_xp
 
 
-def game_for_download(user, game_id, version_id=None, part=None):
-    game = get_object_or_404(Jogo.objects.publicos(), pk=game_id)
-    if (game.plataforma_id and not settings.RETRO_DOWNLOADS_ENABLED
+def visible_account_games(retro_preview_downloads=False):
+    games = Jogo.objects.publicos()
+    if retro_preview_downloads:
+        games |= Jogo.objects.filter(plataforma__isnull=False, retro_drive_key__isnull=False)
+    return games
+
+
+def preview_drive_files_available(files):
+    # The preview import lacks Drive capabilities metadata. Drive still authorizes the transfer.
+    return bool(files) and all(file.presente and file.visibilidade_publica for file in files)
+
+
+def game_for_download(user, game_id, version_id=None, part=None, *, retro_preview_downloads=False):
+    game = get_object_or_404(visible_account_games(retro_preview_downloads), pk=game_id)
+    if (game.plataforma_id and not (settings.RETRO_DOWNLOADS_ENABLED or retro_preview_downloads)
             and not game.versoes_retro.filter(status='approved', disponivel=True, download_liberado=True).exists()):
         raise PermissionDenied('Os downloads Retro estão desativados até a revisão.')
     if not Biblioteca.objects.filter(usuario=user, jogo=game).exists():
         raise PermissionDenied('Adicione o jogo à sua biblioteca para baixar.')
     if game.retro_drive_key:
-        version_file(game, version_id, part)
+        version_file(game, version_id, part, retro_preview_downloads=retro_preview_downloads)
     elif version_id is not None or part is not None:
         raise Http404('Versão indisponível.')
     elif not (game.arquivo_instalacao or drive_file(game.link_download)):
@@ -30,9 +42,16 @@ def game_for_download(user, game_id, version_id=None, part=None):
     return game
 
 
-def version_file(game, version_id, part):
+def version_file(game, version_id, part, *, retro_preview_downloads=False):
     if type(version_id) is not int or version_id < 1 or type(part) is not int or part < 1:
         raise Http404('Selecione uma versão e um arquivo disponível.')
+    if retro_preview_downloads:
+        version = get_object_or_404(VersaoRetro.objects.exclude(status='rejected'), jogo=game, pk=version_id)
+        files = list(version.arquivos.order_by('nome', 'drive_id'))
+        if part > len(files) or not preview_drive_files_available(files):
+            raise Http404('Esta versão não está disponível no Drive.')
+        return files[part - 1]
+
     version = get_object_or_404(VersaoRetro, jogo=game, pk=version_id, status='approved', disponivel=True)
     if not (settings.RETRO_DOWNLOADS_ENABLED or version.download_liberado):
         raise PermissionDenied('Esta versão Retro ainda está em revisão.')
@@ -46,10 +65,11 @@ def version_file(game, version_id, part):
     return files[part - 1]
 
 
-def download_game(user, game_id, *, confirmation_url=None, confirmed=False, version_id=None, part=None):
-    game = game_for_download(user, game_id, version_id, part)
+def download_game(user, game_id, *, confirmation_url=None, confirmed=False, version_id=None, part=None,
+                  retro_preview_downloads=False):
+    game = game_for_download(user, game_id, version_id, part, retro_preview_downloads=retro_preview_downloads)
     if game.retro_drive_key:
-        file = version_file(game, version_id, part)
+        file = version_file(game, version_id, part, retro_preview_downloads=retro_preview_downloads)
         version = file.versoes.get(jogo=game, pk=version_id)
         if version.pacote_drive_url:
             origin = SimpleNamespace(titulo=game.titulo, link_download=version.pacote_drive_url)

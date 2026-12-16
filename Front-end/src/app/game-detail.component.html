@@ -65,7 +65,9 @@
                   @if (item.regiao || item.idioma || item.revisao) {
                     <p>{{ item.regiao }} {{ item.idioma }} {{ item.revisao }}</p>
                   }
-                  <a [href]="item.fonte_licenca" target="_blank" rel="noopener noreferrer">{{ item.licenca }}</a>
+                  @if (item.fonte_licenca && item.licenca) {
+                    <a [href]="item.fonte_licenca" target="_blank" rel="noopener noreferrer">{{ item.licenca }}</a>
+                  }
                 }
               </div>
             }

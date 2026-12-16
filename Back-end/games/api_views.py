@@ -38,7 +38,7 @@ from .serializers import (
 )
 from .progression import PILOTS, PILOT_CATALOG, award_xp, mission_reference, player_progress
 from .drive_download import drive_file
-from .services import acquire_game, checkout_demo, download_game, game_for_download, toggle_favorite
+from .services import acquire_game, checkout_demo, download_game, game_for_download, toggle_favorite, visible_account_games
 
 from .permissions import (
     IsAdmin,
@@ -265,7 +265,8 @@ def retro_catalog_api(request, slug=None):
         response.data['showcase'] = True
         return response
     games = _retro_games(request).select_related('categoria', 'plataforma')
-    context = {'request': request, 'retro_preview': preview}
+    context = {'request': request, 'retro_preview': preview,
+               'retro_preview_downloads': _local_retro_downloads(request)}
     if preview:
         covers = ArteRetroDrive.objects.filter(
             tipo='cover', arquivo__presente=True, arquivo__visibilidade_publica=True,
@@ -295,6 +296,7 @@ def retro_catalog_api(request, slug=None):
     response = pager.get_paginated_response(JogoSerializer(pager.paginate_queryset(games, request), many=True, context=context).data)
     if preview:
         response.data['preview'] = True
+        response.data['preview_downloads'] = context['retro_preview_downloads']
         response['Cache-Control'] = 'private, no-store'
     return response
 
@@ -304,6 +306,13 @@ def _local_retro_preview(request):
         settings.DEBUG and getattr(settings, 'RETRO_LOCAL_PREVIEW', False)
         and request.get_host().split(':', 1)[0] in {'localhost', '127.0.0.1'}
         and request.META.get('REMOTE_ADDR') in {'127.0.0.1', '::1'}
+    )
+
+
+def _local_retro_downloads(request):
+    return (
+        _local_retro_preview(request) and settings.RETRO_LOCAL_DOWNLOADS
+        and settings.DATABASES['default']['ENGINE'] == 'django.db.backends.sqlite3'
     )
 
 
@@ -359,7 +368,7 @@ def claim_mission_api(request):
 
 
 def _account_data(request):
-    games = Jogo.objects.publicos().select_related('categoria', 'plataforma')
+    games = visible_account_games(_local_retro_downloads(request)).select_related('categoria', 'plataforma')
     favorite_games = games.filter(favoritos__usuario=request.user)
     library_games = games.filter(biblioteca__usuario=request.user)
     cart_items = Carrinho.objects.filter(usuario=request.user, jogo__in=games).select_related('jogo', 'jogo__plataforma')
@@ -389,7 +398,7 @@ def _auth_game_response(request, message):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def toggle_favorite_api(request, jogo_id):
-    jogo = get_object_or_404(Jogo.objects.publicos(), id=jogo_id)
+    jogo = get_object_or_404(visible_account_games(_local_retro_downloads(request)), id=jogo_id)
     created = toggle_favorite(request.user, jogo)
     return _auth_game_response(request, 'Jogo favoritado.' if created else 'Jogo removido dos favoritos.')
 
@@ -415,7 +424,7 @@ def remove_cart_api(request, item_id):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def add_free_game_api(request, jogo_id):
-    jogo = get_object_or_404(Jogo.objects.publicos(), id=jogo_id, gratuito=True)
+    jogo = get_object_or_404(visible_account_games(_local_retro_downloads(request)), id=jogo_id, gratuito=True)
     acquire_game(request.user, jogo)
     return _auth_game_response(request, 'Jogo gratuito adicionado à biblioteca.')
 
@@ -444,7 +453,8 @@ def download_game_api(request, jogo_id):
     if request.method == 'GET':
         return download_game(request.user, jogo_id)
     version, part = request.data.get('version'), request.data.get('part')
-    game = game_for_download(request.user, jogo_id, version, part)
+    local_downloads = _local_retro_downloads(request)
+    game = game_for_download(request.user, jogo_id, version, part, retro_preview_downloads=local_downloads)
     inline_confirmation = request.data.get('inline_confirmation') is True
     drive_confirmed = inline_confirmation and request.data.get('drive_confirmed') is True
     packaged = game.retro_drive_key and game.versoes_retro.filter(
@@ -455,7 +465,7 @@ def download_game_api(request, jogo_id):
         return Response({'requires_confirmation': True}, headers={'Cache-Control': 'private, no-store'})
 
     ticket = signing.dumps({'user': request.user.pk, 'game': jogo_id, 'version': version, 'part': part,
-                            'drive_confirmed': drive_confirmed},
+                            'drive_confirmed': drive_confirmed, 'local_preview': local_downloads},
                            salt=_DOWNLOAD_TICKET_SALT)
     path = reverse('download_game_file', kwargs={'jogo_id': jogo_id})
     response = Response({'path': f'{path}?ticket={ticket}'})
@@ -470,7 +480,7 @@ def download_game_file(request, jogo_id):
         ticket = signing.loads(signed_ticket, salt=_DOWNLOAD_TICKET_SALT, max_age=120)
     except signing.BadSignature:
         return expired_download_response()
-    if ticket['game'] != jogo_id:
+    if ticket['game'] != jogo_id or (ticket.get('local_preview') and not _local_retro_downloads(request)):
         return expired_download_response()
     user = get_object_or_404(User, pk=ticket['user'], is_active=True)
     confirmation_query = urlencode({'ticket': signed_ticket, 'confirm_drive': '1'})
@@ -479,6 +489,7 @@ def download_game_file(request, jogo_id):
         confirmation_url=f'?{confirmation_query}',
         confirmed=ticket.get('drive_confirmed') is True or request.GET.get('confirm_drive') == '1',
         version_id=ticket.get('version'), part=ticket.get('part'),
+        retro_preview_downloads=ticket.get('local_preview') is True,
     )
 
 
