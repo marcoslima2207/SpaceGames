@@ -27,3 +27,5 @@ O Drive informou acesso público para o arquivo. [Distribuição oficial](https:
 A montagem do Drive foi substituída pela [tela de título publicada no código-fonte oficial](https://github.com/SimonLarsen/tobutobugirl-dx/blob/4985d4d282aa43229f250ffa3b0d86998ebd55d3/data/bg/titlescreen_dx.png), creditada à Tangram Games e exibida sem alteração. O [README do mesmo commit](https://github.com/SimonLarsen/tobutobugirl-dx/blob/4985d4d282aa43229f250ffa3b0d86998ebd55d3/README.md) licencia esses recursos em CC BY 4.0.
 
 O pacote de download contém a ROM oficial verificada, o texto MIT e os créditos. A liberação se aplica somente a essa versão.
+
+O ZIP publicado no Drive foi baixado sem autenticação e apresentou o mesmo SHA-256 da cópia revisada: 2E70BA36E13838F83133F8D3B59A45B5A05BF0576F1F2E97156CB7DFF9A9776F.

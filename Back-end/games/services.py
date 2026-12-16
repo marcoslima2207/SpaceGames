@@ -51,7 +51,10 @@ def download_game(user, game_id, *, confirmation_url=None, confirmed=False, vers
     if game.retro_drive_key:
         file = version_file(game, version_id, part)
         version = file.versoes.get(jogo=game, pk=version_id)
-        if version.pacote_verificado:
+        if version.pacote_drive_url:
+            origin = SimpleNamespace(titulo=game.titulo, link_download=version.pacote_drive_url)
+            response = drive_download(origin, confirmation_url=confirmation_url, confirmed=confirmed)
+        elif version.pacote_verificado:
             name = Path(version.pacote_verificado).name
             path = Path(__file__).with_name('verified_retro') / name
             try:

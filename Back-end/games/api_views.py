@@ -447,7 +447,9 @@ def download_game_api(request, jogo_id):
     game = game_for_download(request.user, jogo_id, version, part)
     inline_confirmation = request.data.get('inline_confirmation') is True
     drive_confirmed = inline_confirmation and request.data.get('drive_confirmed') is True
-    packaged = game.retro_drive_key and game.versoes_retro.filter(pk=version).exclude(pacote_verificado='').exists()
+    packaged = game.retro_drive_key and game.versoes_retro.filter(
+        pk=version, pacote_drive_url='',
+    ).exclude(pacote_verificado='').exists()
     if (inline_confirmation and not drive_confirmed and not settings.GOOGLE_DRIVE_API_KEY
             and not packaged and (game.retro_drive_key or drive_file(game.link_download))):
         return Response({'requires_confirmation': True}, headers={'Cache-Control': 'private, no-store'})

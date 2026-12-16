@@ -487,6 +487,7 @@ class VersaoRetro(models.Model):
     integridade_confirmada = models.BooleanField(default=False)
     download_liberado = models.BooleanField(default=False)
     pacote_verificado = models.CharField(max_length=160, blank=True, editable=False)
+    pacote_drive_url = models.URLField(blank=True, editable=False)
     assinatura = models.CharField(max_length=64, blank=True)
 
     class Meta:

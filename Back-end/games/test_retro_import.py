@@ -195,3 +195,33 @@ class VerifiedRetroReleaseTest(TestCase):
                              '0a0e8018dbbc8d7f8cd99f05e7cdc7b4cc9e358ecfe9377ebfb2291a84c6e310')
             self.assertIn('LICENSE-MIT.txt', package.namelist())
         response.close()
+
+    @override_settings(GOOGLE_DRIVE_API_KEY='')
+    def test_verified_package_on_drive_uses_inline_confirmation(self):
+        from importlib import import_module
+        from types import SimpleNamespace
+        from django.apps import apps
+
+        editor = SimpleNamespace(connection=SimpleNamespace(alias='default'))
+        import_module('games.migrations.0018_publica_tobu_revisado').publish_verified_tobu(apps, editor)
+        url = 'https://drive.google.com/file/d/sample-reviewed-zip/view'
+        version = VersaoRetro.objects.get(download_liberado=True)
+        version.pacote_drive_url = url
+        version.save(update_fields=['pacote_drive_url'])
+        game = version.jogo
+        user = User.objects.create_user('drive-package-test')
+        Biblioteca.objects.create(usuario=user, jogo=game)
+        client = APIClient()
+        client.force_authenticate(user)
+        endpoint = f'/api/jogos/{game.pk}/download/'
+        selection = {'version': version.pk, 'part': 1, 'inline_confirmation': True}
+        self.assertEqual(client.post(endpoint, selection, format='json').data,
+                         {'requires_confirmation': True})
+        ready = client.post(endpoint, {**selection, 'drive_confirmed': True}, format='json')
+        with patch('games.services.drive_download') as download:
+            download.return_value = FileResponse(BytesIO(b'zip'), as_attachment=True, filename='game.zip')
+            response = client.get(ready.data['path'])
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(download.call_args.args[0].link_download, url)
+            self.assertTrue(download.call_args.kwargs['confirmed'])
+            response.close()
