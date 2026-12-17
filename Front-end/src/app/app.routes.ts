@@ -8,6 +8,7 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', loadComponent: () => import('./features/portal.component').then(m => m.PortalComponent) },
   { path: 'pc', component: HomeComponent },
   { path: 'pc/games', component: HomeComponent },
+  { path: 'explorar', pathMatch: 'full', redirectTo: 'pc/games' },
   { path: 'pc/game/:slug', component: GameDetailComponent },
   { path: 'login', component: AuthPageComponent, data: { mode: 'login' } },
   { path: 'cadastro', component: AuthPageComponent, data: { mode: 'register' } },
@@ -26,5 +27,5 @@ export const routes: Routes = [
   { path: 'downloads', pathMatch: 'full', redirectTo: 'profile/downloads' },
   { path: 'admin', loadComponent: () => import('./features/admin-entry.component').then(m => m.AdminEntryComponent) },
   { path: 'retro', loadChildren: () => import('./features/retro/retro.routes').then(m => m.retroRoutes) },
-  { path: '**', redirectTo: '' }
+  { path: '**', loadComponent: () => import('./features/not-found.component').then(m => m.NotFoundComponent) }
 ];

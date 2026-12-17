@@ -37,7 +37,7 @@ jobs:
         run: npm run build -- --base-href "/SpaceGames/"
 
       - name: Preserve SPA routes
-        run: cp Front-end/dist/space-games/browser/index.html Front-end/dist/space-games/browser/404.html
+        run: node Front-end/scripts/prepare-pages.mjs
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
