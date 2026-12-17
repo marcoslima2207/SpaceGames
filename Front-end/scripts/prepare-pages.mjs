@@ -5,13 +5,14 @@ const fixtures = new URL('../Back-end/games/fixtures/', frontend);
 const output = new URL('dist/space-games/browser/', frontend);
 const read = (directory, name) => readFile(new URL(name, directory), 'utf8');
 
-const [index, appRoutes, retroRoutes, catalog, showcase, platformSeed] = await Promise.all([
+const [index, appRoutes, retroRoutes, catalog, showcase, platformSeed, pcBatch] = await Promise.all([
   read(output, 'index.html'),
   read(frontend, 'src/app/app.routes.ts'),
   read(frontend, 'src/app/features/retro/retro.routes.ts'),
   read(fixtures, 'initial_data.json'),
   read(fixtures, 'retro-showcase.json'),
   read(fixtures, '../migrations/0013_catalogo_retro.py'),
+  read(fixtures, 'pc-december-2026.json'),
 ]);
 
 const staticRoutes = (source, prefix = '') => Array.from(
@@ -29,6 +30,7 @@ const games = JSON.parse(catalog.replace(/^\uFEFF/, ''))
 
 // This title was added directly to the published PC catalog after the initial seed.
 games.push([26, 'Hotline Miami 2: Wrong Number']);
+games.push(...JSON.parse(pcBatch).map(({ id, title }) => [id, title]));
 for (const [id, title] of games) {
   const slug = title.normalize('NFKD').replace(/[^\x00-\x7F]/g, '').toLowerCase()
     .replace(/[^\w\s-]/g, '').trim().replace(/[-\s]+/g, '-').replace(/^[-_]+|[-_]+$/g, '');

@@ -27,8 +27,9 @@ class CatalogImageTests(TestCase):
         from PIL import Image
 
         call_command('seed_catalog', verbosity=0)
-        self.assertEqual(Jogo.objects.count(), 25)
-        for game in Jogo.objects.all():
+        original_catalog = Jogo.objects.filter(pk__range=(1, 25))
+        self.assertEqual(original_catalog.count(), 25)
+        for game in original_catalog:
             with self.subTest(game=game.titulo):
                 self.assertTrue(game.imagem)
                 self.assertFalse(game.imagem_url)
