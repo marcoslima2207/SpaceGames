@@ -1,3 +1,5 @@
+import { decemberPcAlbums } from './december-pc-albums';
+
 export interface GameplayScreenshot {
   readonly file: string;
   readonly thumbnail?: string;
@@ -9,6 +11,8 @@ export interface GameplayAlbum {
   readonly folder: string;
   readonly source: string;
   readonly screenshots: readonly GameplayScreenshot[];
+  readonly cover?: string;
+  readonly coverSource?: string;
 }
 
 // Use catalog titles as keys so albums also work with databases imported under different IDs.
@@ -404,5 +408,6 @@ const albums: ReadonlyMap<string, GameplayAlbum> = new Map([
 ]);
 
 export function findGameplayAlbum(title: string): GameplayAlbum | undefined {
-  return albums.get(title.trim().normalize('NFC').toLocaleLowerCase('pt-BR'));
+  const key = title.trim().normalize('NFC').toLocaleLowerCase('pt-BR');
+  return albums.get(key) ?? decemberPcAlbums.get(key);
 }
