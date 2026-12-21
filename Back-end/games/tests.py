@@ -445,7 +445,7 @@ class AccountProgressTests(TestCase):
         self.assertEqual(equipped.status_code, 200)
         self.assertEqual(equipped.data['user']['pilot']['id'], 'velocista')
         self.assertIsNone(equipped.data['user']['avatar_url'])
-        self.assertEqual(len(equipped.data['pilots']), 40)
+        self.assertEqual(len(equipped.data['pilots']), 80)
 
         self.client.force_authenticate(self.other)
         other = self.client.get(self.profile_url).data
@@ -459,7 +459,11 @@ class AccountProgressTests(TestCase):
 
     def test_pilots_unlock_one_per_level(self):
         catalog = self.client.get(self.profile_url).data['pilots']
-        self.assertEqual([pilot['level'] for pilot in catalog], list(range(1, 41)))
+        self.assertEqual([pilot['level'] for pilot in catalog], list(range(1, 81)))
+        self.assertEqual(
+            {(pilot['sheet'], pilot['slot']) for pilot in catalog},
+            {(sheet, slot) for sheet in range(1, 11) for slot in range(8)},
+        )
         pilots = {pilot['id']: pilot for pilot in catalog}
         self.assertEqual((pilots['dragao-de-cristal']['level'], pilots['dragao-de-cristal']['sheet']), (5, 4))
         self.assertEqual((pilots['princesa-de-rosa']['level'], pilots['princesa-de-rosa']['sheet']), (2, 5))
