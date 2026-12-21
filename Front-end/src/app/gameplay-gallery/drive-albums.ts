@@ -4,7 +4,7 @@ import type { GameplayAlbum } from './gameplay-catalog';
 const galleries: [string, string, string, (string | null)[]][] = [
   ["Five Nights at Freddy's 2","pc-332800","https://store.steampowered.com/app/332800/",[null,null,null,null,null,null,"trailer","trailer","trailer","trailer"]],
   ["Five Nights at Freddy's 3","pc-354140","https://store.steampowered.com/app/354140/",[null,null,null,null,null,"https://steamcommunity.com/sharedfiles/filedetails/?id=429838349","https://steamcommunity.com/sharedfiles/filedetails/?id=3647221270","https://steamcommunity.com/sharedfiles/filedetails/?id=3468122534","https://steamcommunity.com/sharedfiles/filedetails/?id=3348628657","https://steamcommunity.com/sharedfiles/filedetails/?id=3546847007"]],
-  ["Five Nights at Freddy's 4","pc-388090","https://store.steampowered.com/app/388090/",[null,null,null,null,null,"trailer","trailer","trailer","trailer","trailer"]],
+  ["Five Nights at Freddy's 4","pc-388090","https://store.steampowered.com/app/388090/",["https://apps.apple.com/us/app/five-nights-at-freddys-4/id1023146677","https://apps.apple.com/us/app/five-nights-at-freddys-4/id1023146677",null,"https://apps.apple.com/us/app/five-nights-at-freddys-4/id1023146677","https://apps.apple.com/us/app/five-nights-at-freddys-4/id1023146677",null,"https://apps.apple.com/us/app/five-nights-at-freddys-4/id1023146677","https://apps.apple.com/us/app/five-nights-at-freddys-4/id1023146677",null,"https://apps.apple.com/us/app/five-nights-at-freddys-4/id1023146677"]],
   ["Killing Floor","pc-1250","https://store.steampowered.com/app/1250/",[null,null,null,null,null,null,null,null,null,null]],
   ["BioShock","pc-7670","https://store.steampowered.com/app/7670/",[null,null,null,null,null,null,null,null,null]],
   ["Fallout 2","pc-38410","https://store.steampowered.com/app/38410/",[null,null,null,null,null,null,"https://steamcommunity.com/sharedfiles/filedetails/?id=3858101841","https://steamcommunity.com/sharedfiles/filedetails/?id=3857166071","https://steamcommunity.com/sharedfiles/filedetails/?id=3856732645","https://steamcommunity.com/sharedfiles/filedetails/?id=3850851256"]],
@@ -29,7 +29,7 @@ export const driveAlbums: ReadonlyMap<string, GameplayAlbum> = new Map(
     {
       folder, source, cover: 'cover.webp', coverSource: source,
       screenshots: sources.map((page, index) => {
-        const prefix = page === 'trailer' ? 'trailer-' : '';
+        const prefix = folder === 'pc-388090' ? 'official-' : page === 'trailer' ? 'trailer-' : '';
         const number = prefix + String(index + 1).padStart(2, '0');
         return {
           file: number + '.webp', thumbnail: number + '-thumb.webp',
