@@ -13,7 +13,9 @@ class DecemberPcCatalogTest(TestCase):
         add_december_21_games(apps, connection)
         response = self.client.get('/api/pc/games/')
         games = response.json()
-        self.assertEqual(len(games), 15)
+        self.assertEqual(len(games), 16)
+        dragon_ball = next(game for game in games if game['titulo'] == 'Dragon Ball Z: Budokai Tenkaichi 3')
+        self.assertTrue(dragon_ball['download_disponivel'])
         self.assertEqual(Jogo.objects.get(titulo='Cuphead').descricao, 'Texto revisado')
         self.assertEqual(
             {game['titulo'] for game in games if not game['download_disponivel']},
