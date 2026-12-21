@@ -80,8 +80,8 @@
     "title": "Five Nights at Freddy's",
     "genre": "terror",
     "description": "Monitore as câmeras da pizzaria e controle o consumo de energia para manter os animatrônicos longe do escritório.",
-    "bytes": null,
-    "driveId": null
+    "bytes": 231138132,
+    "driveId": "1sGdAe6x07mHgLVi5Jqj-pZmRCgENh_vD"
   },
   {
     "title": "Rayman Origins",
@@ -110,5 +110,26 @@
     "description": "Enfrente chefes em fases inspiradas nos desenhos dos anos 1930 para recuperar os contratos dos devedores do Diabo.",
     "bytes": 1810819361,
     "driveId": "1Mvi-wbNdxPyymc-pYfDg-szkhyQaFKA1"
+  },
+  {
+    "title": "Five Nights at Freddy's 2",
+    "genre": "terror",
+    "description": "Use a máscara de Freddy e mantenha a caixa de música funcionando para sobreviver ao turno na nova pizzaria.",
+    "bytes": 217446449,
+    "driveId": "1rIOK3Uzr3k5qfyH2cJn2yTHs7V4_JpqT"
+  },
+  {
+    "title": "Five Nights at Freddy's 3",
+    "genre": "terror",
+    "description": "Vigie a atração Fazbear’s Fright e use os sistemas de áudio e ventilação para desviar Springtrap.",
+    "bytes": 116141762,
+    "driveId": "19BxybyeT6WA-JMU6fnS_AVJSKM7LKAuF"
+  },
+  {
+    "title": "Five Nights at Freddy's 4",
+    "genre": "terror",
+    "description": "Escute a respiração junto às portas e use a lanterna para defender o quarto durante a noite.",
+    "bytes": 522992229,
+    "driveId": "1yg-0RGrWtymnI0yrMHECKxiuJhKik_M2"
   }
 ]
