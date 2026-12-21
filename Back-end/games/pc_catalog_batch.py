@@ -12,6 +12,10 @@ def add_december_21_games(apps, connection):
     _add_pc_games(apps, connection, 'pc-december-21.json')
 
 
+def add_pizzeria_batch(apps, connection):
+    _add_pc_games(apps, connection, 'pc-pizzeria-batch.json')
+
+
 def _add_pc_games(apps, connection, filename):
     game_model = apps.get_model('games', 'Jogo')
     games = game_model.objects.using(connection.alias)
