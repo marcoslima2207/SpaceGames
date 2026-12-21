@@ -304,5 +304,8 @@ O checkout é demonstrativo e não representa uma integração confirmada com um
   <img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:13132F,45:5535A5,100:16A89B&height=100&section=footer" alt=""/>
 
 </div>
-#Gostaram?
-<img src="https://media.tenor.com/KfL3l_4SuVEAAAAj/mario-super-mario-world.gif" width="120" />
+<h1 align="center">Gostaram?</h1>
+
+<p align="center">
+  <img src="https://media.tenor.com/KfL3l_4SuVEAAAAj/mario-super-mario-world.gif" width="120" alt="Mario" />
+</p>
