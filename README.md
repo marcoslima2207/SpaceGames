@@ -305,4 +305,4 @@ O checkout é demonstrativo e não representa uma integração confirmada com um
 
 </div>
 #Gostaram?
-<img align="center" width="120" src="[https://media.tenor.com/SRDuFks8igEAAAAi/kirby.gif](https://media.tenor.com/KfL3l_4SuVEAAAAj/mario-super-mario-world.gif)">
+<img src="https://media.tenor.com/KfL3l_4SuVEAAAAj/mario-super-mario-world.gif" width="120" />
