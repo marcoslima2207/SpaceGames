@@ -1,4 +1,5 @@
 import { decemberPcAlbums } from './december-pc-albums';
+import { driveAlbums } from './drive-albums';
 
 export interface GameplayScreenshot {
   readonly file: string;
@@ -409,5 +410,5 @@ const albums: ReadonlyMap<string, GameplayAlbum> = new Map([
 
 export function findGameplayAlbum(title: string): GameplayAlbum | undefined {
   const key = title.trim().normalize('NFC').toLocaleLowerCase('pt-BR');
-  return albums.get(key) ?? decemberPcAlbums.get(key);
+  return albums.get(key) ?? decemberPcAlbums.get(key) ?? driveAlbums.get(key);
 }

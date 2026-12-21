@@ -3,10 +3,24 @@ from django.db import connection
 from django.test import TestCase
 
 from .models import Jogo
-from .pc_catalog_batch import add_december_pc_games
+from .pc_catalog_batch import add_december_pc_games, add_december_21_games
 
 
 class DecemberPcCatalogTest(TestCase):
+    def test_new_batch_preserves_edits_and_only_offers_individual_public_files(self):
+        add_december_21_games(apps, connection)
+        Jogo.objects.filter(titulo='Cuphead').update(descricao='Texto revisado')
+        add_december_21_games(apps, connection)
+        response = self.client.get('/api/pc/games/')
+        games = response.json()
+        self.assertEqual(len(games), 15)
+        self.assertEqual(Jogo.objects.get(titulo='Cuphead').descricao, 'Texto revisado')
+        self.assertEqual(
+            {game['titulo'] for game in games if not game['download_disponivel']},
+            {'Fallout 2', "Five Nights at Freddy's", 'Rayman Origins'},
+        )
+        self.assertTrue(all('link_download' not in game for game in games))
+
     def test_batch_preserves_existing_games_and_marks_unavailable_files(self):
         original = Jogo.objects.create(titulo='Jogo existente', descricao='Descrição preservada')
         add_december_pc_games(apps, connection)

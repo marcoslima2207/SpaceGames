@@ -8,7 +8,7 @@ from django.core.management import BaseCommand, call_command
 from django.db import connection, transaction
 
 from games.models import Categoria, Jogo
-from games.pc_catalog_batch import add_december_pc_games
+from games.pc_catalog_batch import add_december_pc_games, add_december_21_games
 
 
 class Command(BaseCommand):
@@ -32,3 +32,4 @@ class Command(BaseCommand):
             normalized_fixture.write_text(json.dumps(catalog), encoding='utf-8')
             call_command('loaddata', str(normalized_fixture), verbosity=options['verbosity'])
         add_december_pc_games(apps, connection)
+        add_december_21_games(apps, connection)

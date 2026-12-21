@@ -53,7 +53,9 @@ export class GameDetailComponent implements OnInit {
   readonly notes = [1, 2, 3, 4, 5];
   readonly gameplayAlbum = computed(() => {
     const game = this.game();
-    if (!this.retro) return findGameplayAlbum(game?.titulo ?? '');
+    if (!this.retro || (game?.plataforma_slug === 'wii' && !game.capturas_retro?.length)) {
+      return findGameplayAlbum(game?.titulo ?? '');
+    }
     return game?.capturas_retro?.length ? {
       folder: '', source: '',
       screenshots: game.capturas_retro.map(image => ({ file: image.url, alt: image.alt, source: image.url }))
