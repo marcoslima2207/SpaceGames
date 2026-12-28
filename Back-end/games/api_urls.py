@@ -7,7 +7,7 @@ from .api_views import (
 	reviews_api,
     download_game_api, download_game_file,
     change_password_api, logout_api, favorites_api, downloads_api, retro_catalog_api, platforms_api, emulators_api,
-    retro_categories_api,
+    retro_categories_api, public_retro_download_api, public_retro_download_file,
 )
 
 router = DefaultRouter()
@@ -25,6 +25,8 @@ urlpatterns += [
     path('pc/games/', JogoViewSet.as_view({'get': 'list'}), name='pc_catalog_api'),
     path('retro/games/', retro_catalog_api, name='retro_catalog_api'),
     path('retro/games/<slug:slug>/', retro_catalog_api, name='retro_detail_api'),
+    path('retro/games/<slug:slug>/download/', public_retro_download_api, name='public_retro_download_api'),
+    path('retro/games/<slug:slug>/download/arquivo/', public_retro_download_file, name='public_retro_download_file'),
     path('retro/platforms/', platforms_api, name='retro_platforms_api'),
     path('retro/categories/', retro_categories_api, name='retro_categories_api'),
     path('retro/emulators/', emulators_api, name='retro_emulators_api'),

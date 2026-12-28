@@ -38,7 +38,10 @@ from .serializers import (
 )
 from .progression import PILOTS, PILOT_CATALOG, award_xp, mission_reference, player_progress
 from .drive_download import drive_file
-from .services import acquire_game, checkout_demo, download_game, game_for_download, toggle_favorite, visible_account_games
+from .services import (
+    acquire_game, checkout_demo, download_game, game_for_download, public_retro_download,
+    public_retro_download_target, toggle_favorite, visible_account_games,
+)
 
 from .permissions import (
     IsAdmin,
@@ -424,7 +427,11 @@ def remove_cart_api(request, item_id):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def add_free_game_api(request, jogo_id):
-    jogo = get_object_or_404(visible_account_games(_local_retro_downloads(request)), id=jogo_id, gratuito=True)
+    preview_downloads = _local_retro_downloads(request)
+    games = visible_account_games(preview_downloads).filter(id=jogo_id)
+    if not preview_downloads:
+        games = games.filter(gratuito=True)
+    jogo = get_object_or_404(games)
     acquire_game(request.user, jogo)
     return _auth_game_response(request, 'Jogo gratuito adicionado à biblioteca.')
 
@@ -445,6 +452,7 @@ def checkout_api(request):
 
 
 _DOWNLOAD_TICKET_SALT = 'spacegames.game-download'
+_PUBLIC_RETRO_DOWNLOAD_TICKET_SALT = 'spacegames.public-retro-download'
 
 
 @api_view(['GET', 'POST'])
@@ -490,6 +498,44 @@ def download_game_file(request, jogo_id):
         confirmed=ticket.get('drive_confirmed') is True or request.GET.get('confirm_drive') == '1',
         version_id=ticket.get('version'), part=ticket.get('part'),
         retro_preview_downloads=ticket.get('local_preview') is True,
+    )
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def public_retro_download_api(request, slug):
+    version_id, part = request.data.get('version'), request.data.get('part')
+    game, version, _ = public_retro_download_target(slug, version_id, part)
+    inline_confirmation = request.data.get('inline_confirmation') is True
+    drive_confirmed = inline_confirmation and request.data.get('drive_confirmed') is True
+    packaged = bool(version.pacote_verificado) and not version.pacote_drive_url
+    if inline_confirmation and not drive_confirmed and not settings.GOOGLE_DRIVE_API_KEY and not packaged:
+        return Response({'requires_confirmation': True}, headers={'Cache-Control': 'private, no-store'})
+
+    ticket = signing.dumps(
+        {'slug': game.slug_retro, 'version': version_id, 'part': part, 'drive_confirmed': drive_confirmed},
+        salt=_PUBLIC_RETRO_DOWNLOAD_TICKET_SALT,
+    )
+    path = reverse('public_retro_download_file', kwargs={'slug': game.slug_retro})
+    response = Response({'path': f'{path}?ticket={ticket}'})
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@require_GET
+def public_retro_download_file(request, slug):
+    signed_ticket = request.GET.get('ticket', '')
+    try:
+        ticket = signing.loads(signed_ticket, salt=_PUBLIC_RETRO_DOWNLOAD_TICKET_SALT, max_age=120)
+    except signing.BadSignature:
+        return expired_download_response()
+    if ticket.get('slug') != slug:
+        return expired_download_response()
+    confirmation_url = '?' + urlencode({'ticket': signed_ticket, 'confirm_drive': '1'})
+    return public_retro_download(
+        slug, ticket.get('version'), ticket.get('part'),
+        confirmation_url=confirmation_url,
+        confirmed=ticket.get('drive_confirmed') is True or request.GET.get('confirm_drive') == '1',
     )
 
 

@@ -8,7 +8,9 @@ from io import BytesIO
 from zipfile import ZipFile
 from rest_framework.test import APIClient
 
-from .models import ArquivoRetroDrive, ArteRetroDrive, Biblioteca, ImportacaoRetro, Jogo, VersaoRetro
+from .models import (
+    ArquivoRetroDrive, ArteRetroDrive, Biblioteca, DownloadRegistro, ImportacaoRetro, Jogo, VersaoRetro,
+)
 from .retro_drive import PublicFolder, api_children
 from .retro_import import parse_filename, persist_inventory
 
@@ -112,6 +114,7 @@ class RetroImportTest(TestCase):
         self.assertEqual(stats['versoes'], 2)
         game = Jogo.objects.get(retro_drive_key='super-nintendo:a-game')
         self.assertFalse(game.publicado_retro)
+        self.assertFalse(game.gratuito)
         self.assertEqual(set(game.versoes_retro.values_list('regiao', flat=True)), {'Brasil', 'Estados Unidos'})
         self.assertEqual(ArteRetroDrive.objects.get(arquivo_id='cover').jogo, game)
         self.assertIsNone(ArteRetroDrive.objects.get(arquivo_id='other').jogo)
@@ -227,6 +230,57 @@ class VerifiedRetroReleaseTest(TestCase):
                              '0a0e8018dbbc8d7f8cd99f05e7cdc7b4cc9e358ecfe9377ebfb2291a84c6e310')
             self.assertIn('LICENSE-MIT.txt', package.namelist())
         response.close()
+
+    def test_approved_retro_release_can_be_downloaded_without_an_account(self):
+        from importlib import import_module
+        from django.apps import apps
+        from types import SimpleNamespace
+
+        release = import_module('games.migrations.0018_publica_tobu_revisado')
+        release.publish_verified_tobu(apps, SimpleNamespace(connection=SimpleNamespace(alias='default')))
+        game = Jogo.objects.get(retro_drive_key='game-boy-color:tobu_tobu_girl_deluxe')
+        version = game.versoes_retro.get(download_liberado=True)
+        client = APIClient()
+        endpoint = f'/api/retro/games/{game.slug_retro}/download/'
+
+        version.download_liberado = False
+        version.save(update_fields=['download_liberado'])
+        blocked = client.post(endpoint, {'version': version.pk, 'part': 1}, format='json')
+        self.assertEqual(blocked.status_code, 403)
+
+        version.download_liberado = True
+        version.save(update_fields=['download_liberado'])
+        ticket = client.post(endpoint, {'version': version.pk, 'part': 1}, format='json')
+        self.assertEqual(ticket.status_code, 200)
+        downloaded = client.get(ticket.data['path'])
+        self.assertEqual(downloaded.status_code, 200)
+        self.assertIn('tobu-tobu-girl-deluxe.zip', downloaded['Content-Disposition'])
+        with ZipFile(BytesIO(b''.join(downloaded.streaming_content))) as package:
+            self.assertEqual(
+                sha256(package.read('tobudx.gb')).hexdigest(),
+                '0a0e8018dbbc8d7f8cd99f05e7cdc7b4cc9e358ecfe9377ebfb2291a84c6e310',
+            )
+        downloaded.close()
+        self.assertEqual(DownloadRegistro.objects.count(), 0)
+
+    def test_public_retro_download_requires_explicit_release_when_global_flag_is_off(self):
+        from importlib import import_module
+        from django.apps import apps
+        from types import SimpleNamespace
+
+        release = import_module('games.migrations.0018_publica_tobu_revisado')
+        release.publish_verified_tobu(apps, SimpleNamespace(connection=SimpleNamespace(alias='default')))
+        game = Jogo.objects.get(retro_drive_key='game-boy-color:tobu_tobu_girl_deluxe')
+        version = game.versoes_retro.get(download_liberado=True)
+        version.download_liberado = False
+        version.save(update_fields=['download_liberado'])
+        client = APIClient()
+        response = client.post(
+            f'/api/retro/games/{game.slug_retro}/download/',
+            {'version': version.pk, 'part': 1},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 403)
 
     @override_settings(GOOGLE_DRIVE_API_KEY='')
     def test_verified_package_on_drive_uses_inline_confirmation(self):

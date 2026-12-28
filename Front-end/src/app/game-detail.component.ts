@@ -76,8 +76,10 @@ export class GameDetailComponent implements OnInit {
     const current = this.game();
     if (!current) return [];
     const others = this.catalog().filter(item => item.id !== current.id);
-    const matches = others.filter(item => current.categoria && item.categoria === current.categoria);
-    return [...new Set([...matches, ...others])].slice(0, 3);
+    const matches = current.plataforma_slug
+      ? others.filter(item => item.plataforma_slug === current.plataforma_slug)
+      : others.filter(item => current.categoria && item.categoria === current.categoria);
+    return matches.slice(0, 3);
   });
   reviewNote = 0;
   reviewComment = '';
@@ -111,15 +113,19 @@ export class GameDetailComponent implements OnInit {
         }).pipe(switchMap(({ games, selection, account }) => {
           const game = this.retro ? selection : games?.find(item => slug ? item.slug_pc === slug : item.id === id);
           return forkJoin({
-            games: of(games), game: of(game), account: of(account),
+            games: of(games),
+            related: game && this.retro && game.plataforma_slug
+              ? this.gamesService.getRetroGames({ platform: game.plataforma_slug }).pipe(catchError(() => of(games)))
+              : of(games),
+            game: of(game), account: of(account),
             reviews: game && !game.showcase_only ? this.gamesService.getReviews(game.id).pipe(catchError(() => of(null))) : of([])
           });
         }));
       }),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe(({ games, game, reviews, account }) => {
+    ).subscribe(({ games, related, game, reviews, account }) => {
       this.loadError.set(this.retro ? game === null : !games);
-      this.catalog.set(games ?? []);
+      this.catalog.set(related ?? games ?? []);
       this.game.set(game ?? undefined);
       this.selectedVersion.set(game?.versoes?.[0]?.id);
       this.selectedPart.set(1);
@@ -162,12 +168,22 @@ export class GameDetailComponent implements OnInit {
 
   downloadGame(driveConfirmed = false): void {
     const current = this.game();
-    if (!current || this.downloading() || !this.requireSession()) return;
+    if (!current || this.downloading() || (!this.retro && !this.requireSession())) return;
+    const choice = this.version();
+    if (this.retro && (!current.slug_retro || !choice)) {
+      this.message.set('Esta versão não está disponível para download.');
+      return;
+    }
     this.downloading.set(true);
     this.downloadConfirmation.set(false);
     this.message.set('');
-    const choice = this.version();
-    this.gamesService.prepareDownload(current.id, choice ? { version: choice.id, part: this.selectedPart() } : undefined, driveConfirmed).subscribe({
+    const request = this.retro && current.slug_retro && choice
+      ? this.gamesService.preparePublicRetroDownload(current.slug_retro, {
+        version: choice.id, part: this.selectedPart(),
+      }, driveConfirmed)
+      : this.gamesService.prepareDownload(current.id, choice
+        ? { version: choice.id, part: this.selectedPart() } : undefined, driveConfirmed);
+    request.subscribe({
       next: result => {
         if (this.game()?.id !== current.id) return;
         this.downloading.set(false);
@@ -178,7 +194,10 @@ export class GameDetailComponent implements OnInit {
         try {
           const origin = API_URL || window.location.origin;
           const url = new URL(result.path, origin);
-          if (url.origin !== origin || url.pathname !== '/api/jogos/' + current.id + '/download/arquivo/') {
+          const expectedPath = this.retro && current.slug_retro
+            ? `/api/retro/games/${encodeURIComponent(current.slug_retro)}/download/arquivo/`
+            : `/api/jogos/${current.id}/download/arquivo/`;
+          if (url.origin !== origin || url.pathname !== expectedPath) {
             throw new Error('Link de download inválido.');
           }
           window.location.assign(url.href);
