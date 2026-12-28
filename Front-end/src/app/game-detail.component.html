@@ -56,11 +56,18 @@
                     <label>Arquivo
                       <select [value]="selectedPart()" (change)="selectedPart.set(+$any($event.target).value)">
                         @for (part of item.arquivos; track part.indice) {
-                          <option [value]="part.indice">{{ part.nome }}</option>
+                          <option [value]="part.indice">{{ part.nome }}{{ part.tamanho ? ' · ' + (part.tamanho / 1048576).toFixed(1) + ' MB' : '' }}</option>
                         }
                       </select>
                     </label>
                     <p>Baixe todas as partes desta versão para a mesma pasta antes de extrair ou executar.</p>
+                  }
+                  @if (item.formato || item.tamanho) {
+                    <p>
+                      @if (item.formato) { Formato {{ item.formato }} }
+                      @if (item.formato && item.tamanho) { · }
+                      @if (item.tamanho) { {{ (item.tamanho / 1048576).toFixed(1) }} MB no total }
+                    </p>
                   }
                   @if (item.regiao || item.idioma || item.revisao) {
                     <p>{{ item.regiao }} {{ item.idioma }} {{ item.revisao }}</p>
@@ -72,13 +79,21 @@
               </div>
             }
             <div class="game-actions">
-              @if (owned()) {
+              @if (retro) {
+                @if (current.download_disponivel) {
+                  <button class="game-primary" type="button" (click)="downloadGame()" [disabled]="downloading()">
+                    {{ downloading() ? 'Preparando…' : '↓ Baixar jogo' }}
+                  </button>
+                } @else {
+                  <p class="game-note">Arquivo não disponível para download no momento.</p>
+                }
+              } @else if (owned()) {
                 @if (current.download_disponivel) {
                   <button class="game-primary" type="button" (click)="downloadGame()" [disabled]="downloading()">
                     {{ downloading() ? 'Preparando…' : '↓ Baixar jogo' }}
                   </button>
                 }
-                <a class="game-secondary" [routerLink]="retro ? '/profile/retro' : '/biblioteca'">Na sua biblioteca ↗</a>
+                <a class="game-secondary" routerLink="/biblioteca">Na sua biblioteca ↗</a>
               } @else if (inCart()) {
                 <a class="game-primary" routerLink="/carrinho">Ver carrinho →</a>
               } @else {
@@ -96,7 +111,7 @@
             </div>
           </div>
           }
-          @if (!current.showcase_only && !current.preview_only && !owned() && current.gratuito && current.download_disponivel) {
+          @if (!retro && !current.showcase_only && !current.preview_only && !owned() && current.gratuito && current.download_disponivel) {
             <p class="game-note">Adicione à biblioteca para baixar direto pelo SpaceGames.</p>
           }
           @if (downloadConfirmation()) {

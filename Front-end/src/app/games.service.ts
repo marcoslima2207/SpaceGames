@@ -240,6 +240,13 @@ export class GamesService {
     );
   }
 
+  preparePublicRetroDownload(slug: string, selected: { version: number; part: number }, driveConfirmed = false) {
+    return this.http.post<{ path: string; requires_confirmation?: never } | { requires_confirmation: true }>(
+      `${API_URL}/api/retro/games/${encodeURIComponent(slug)}/download/`,
+      { ...selected, inline_confirmation: true, drive_confirmed: driveConfirmed },
+    );
+  }
+
   removeFromCart(itemId: number): Observable<unknown> {
     return this.http.delete(`${API_URL}/api/carrinho/${itemId}/`, { headers: this.authHeaders() });
   }

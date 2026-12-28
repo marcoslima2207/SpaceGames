@@ -65,27 +65,60 @@ def version_file(game, version_id, part, *, retro_preview_downloads=False):
     return files[part - 1]
 
 
+def public_retro_download_target(slug, version_id, part):
+    game = get_object_or_404(Jogo.objects.retro(), slug_retro=slug)
+    if type(version_id) is not int or type(part) is not int:
+        raise Http404('Selecione uma versão e um arquivo disponível.')
+    version = get_object_or_404(VersaoRetro, jogo=game, pk=version_id, status='approved', disponivel=True)
+    if not version.licenca.strip() or not version.fonte_licenca or (
+        version.integridade and not version.integridade_confirmada
+    ):
+        raise Http404('A licença ou a integridade desta versão precisa de revisão.')
+    file = version_file(game, version_id, part)
+    return game, version, file
+
+
+def _retro_file_response(game, version, file, *, confirmation_url=None, confirmed=False):
+    if version.pacote_drive_url:
+        origin = SimpleNamespace(titulo=game.titulo, link_download=version.pacote_drive_url)
+        response = drive_download(origin, confirmation_url=confirmation_url, confirmed=confirmed)
+    elif version.pacote_verificado:
+        name = Path(version.pacote_verificado).name
+        path = Path(__file__).with_name('verified_retro') / name
+        try:
+            installation = path.open('rb')
+        except FileNotFoundError as error:
+            raise Http404('O pacote verificado está indisponível.') from error
+        response = FileResponse(installation, as_attachment=True, filename=name)
+    else:
+        query = '?' + urlencode({'resourcekey': file.resource_key}) if file.resource_key else ''
+        origin = SimpleNamespace(
+            titulo=game.titulo,
+            link_download=f'https://drive.google.com/file/d/{file.drive_id}/view{query}',
+        )
+        response = drive_download(origin, confirmation_url=confirmation_url, confirmed=confirmed)
+    response['Cache-Control'] = 'private, no-store'
+    response['Referrer-Policy'] = 'no-referrer'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+def public_retro_download(slug, version_id, part, *, confirmation_url=None, confirmed=False):
+    game, version, file = public_retro_download_target(slug, version_id, part)
+    return _retro_file_response(
+        game, version, file, confirmation_url=confirmation_url, confirmed=confirmed,
+    )
+
+
 def download_game(user, game_id, *, confirmation_url=None, confirmed=False, version_id=None, part=None,
                   retro_preview_downloads=False):
     game = game_for_download(user, game_id, version_id, part, retro_preview_downloads=retro_preview_downloads)
     if game.retro_drive_key:
         file = version_file(game, version_id, part, retro_preview_downloads=retro_preview_downloads)
         version = file.versoes.get(jogo=game, pk=version_id)
-        if version.pacote_drive_url:
-            origin = SimpleNamespace(titulo=game.titulo, link_download=version.pacote_drive_url)
-            response = drive_download(origin, confirmation_url=confirmation_url, confirmed=confirmed)
-        elif version.pacote_verificado:
-            name = Path(version.pacote_verificado).name
-            path = Path(__file__).with_name('verified_retro') / name
-            try:
-                installation = path.open('rb')
-            except FileNotFoundError as error:
-                raise Http404('O pacote verificado está indisponível.') from error
-            response = FileResponse(installation, as_attachment=True, filename=name)
-        else:
-            query = '?' + urlencode({'resourcekey': file.resource_key}) if file.resource_key else ''
-            origin = SimpleNamespace(titulo=game.titulo, link_download=f'https://drive.google.com/file/d/{file.drive_id}/view{query}')
-            response = drive_download(origin, confirmation_url=confirmation_url, confirmed=confirmed)
+        response = _retro_file_response(
+            game, version, file, confirmation_url=confirmation_url, confirmed=confirmed,
+        )
     elif game.arquivo_instalacao:
         try:
             installation = game.arquivo_instalacao.open('rb')

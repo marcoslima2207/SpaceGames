@@ -269,7 +269,7 @@ def persist_inventory(report, items, error_list, complete_api):
                         slug=category_slug, defaults={'nome': f'{category_name} · Retro'}
                     )[0]
                 new_games[game_key] = Jogo(titulo=parsed.title[:200], slug_retro=f'{title[:160] or "jogo"}-{key_for(game_key)[:12]}',
-                                          plataforma=platform, gratuito=True, retro_drive_key=game_key,
+                                          plataforma=platform, gratuito=False, retro_drive_key=game_key,
                                           categoria=categories[category_slug])
         if not issue and any(f.tamanho == 0 for f, _, _ in members):
             issue = 'Arquivo vazio no Drive.'
