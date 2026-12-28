@@ -17,6 +17,9 @@ class JogoSerializer(serializers.ModelSerializer):
     categoria_nome = serializers.SerializerMethodField()
     imagem_url_publica = serializers.SerializerMethodField()
     download_disponivel = serializers.SerializerMethodField()
+    download_status = serializers.SerializerMethodField()
+    nota_media_comunidade = serializers.SerializerMethodField()
+    avaliacoes_count = serializers.SerializerMethodField()
     plataforma_slug = serializers.CharField(source='plataforma.slug', read_only=True, default=None)
     plataforma_nome = serializers.CharField(source='plataforma.nome', read_only=True, default=None)
     slug_pc = serializers.SerializerMethodField()
@@ -37,7 +40,27 @@ class JogoSerializer(serializers.ModelSerializer):
             return bool(self._versions(obj)) if self.context.get('retro_detail') else False
         if obj.plataforma_id and not settings.RETRO_DOWNLOADS_ENABLED:
             return False
-        return bool(obj.arquivo_instalacao or drive_file(obj.link_download))
+        return self._pc_download_status(obj) != 'unavailable'
+
+    def _pc_download_status(self, obj):
+        if obj.arquivo_instalacao and obj.arquivo_instalacao.storage.exists(obj.arquivo_instalacao.name):
+            return 'verified'
+        return 'external' if drive_file(obj.link_download) else 'unavailable'
+
+    def get_download_status(self, obj):
+        if self.get_preview_only(obj):
+            return 'unavailable'
+        if obj.retro_drive_key:
+            return 'verified' if self.get_download_disponivel(obj) else 'unavailable'
+        if obj.plataforma_id and not settings.RETRO_DOWNLOADS_ENABLED:
+            return 'unavailable'
+        return self._pc_download_status(obj)
+
+    def get_nota_media_comunidade(self, obj):
+        return getattr(obj, 'nota_media_comunidade', None)
+
+    def get_avaliacoes_count(self, obj):
+        return getattr(obj, 'avaliacoes_total', 0)
 
     def _versions(self, obj):
         cache = getattr(self, '_version_cache', None)

@@ -147,6 +147,13 @@ export class GameDetailComponent implements OnInit {
     return game.gratuito ? 'Grátis' : Number(game.preco).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
 
+  downloadStatus(game: Game): string {
+    const status = game.download_status ?? (game.download_disponivel ? 'external' : 'unavailable');
+    if (status === 'verified') return 'Arquivo local presente';
+    if (status === 'external') return 'Link externo; disponibilidade verificada ao iniciar o download';
+    return 'Sem download pronto';
+  }
+
   formatRating(value: Game['avaliacao']): string {
     return Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   }

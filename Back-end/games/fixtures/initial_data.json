@@ -444,7 +444,7 @@
   "model": "games.jogo",
   "pk": 19,
   "fields": {
-    "titulo": "Sonic the Hedgehog 1e 2",
+    "titulo": "Sonic the Hedgehog 1 & 2",
     "descricao": "Sonic the Hedgehog\r\n(1991)O primeiro título estabeleceu a fórmula clássica: Sonic corre contra o tempo para impedir os planos do cientista malvado Dr. Robotnik (Eggman), que está capturando animais indefesos para transformá-los em robôs. O jogador deve coletar anéis que funcionam como proteção e passar pelas famosas zonas com loopings, como a icônica Green Hill Zone.\r\n\r\nSonic the Hedgehog 2 (1992)\r\n\r\nLançado um ano depois, o segundo jogo acelerou ainda mais o ritmo e introduziu Miles \"Tails\" Prower, a raposa de duas caudas. Pela primeira vez, os jogadores podiam jogar em modo cooperativo, onde um segundo jogador controla o Tails. O jogo também trouxe o movimento Spin Dash (o giro rápido para ganhar impulso) e um modo competitivo para dois jogadores, além da possibilidade de se transformar em Super Sonic ao coletar as sete Esmeraldas do Caos.",
     "preco": "0.00",
     "gratuito": true,

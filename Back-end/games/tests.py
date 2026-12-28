@@ -70,6 +70,45 @@ class CatalogImageTests(TestCase):
         self.assertEqual(edited.imagem_url, custom['url'])
 
 
+class PcCatalogQualityTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.game = Jogo.objects.create(titulo='Unrated game', avaliacao='5.0')
+
+    def test_catalog_uses_community_reviews_and_hides_empty_rating(self):
+        from .models import Avaliacao
+
+        rated = Jogo.objects.create(titulo='Rated game', avaliacao='0.0')
+        users = [User.objects.create_user(f'rater-{index}') for index in range(3)]
+        for user, note in zip(users, (4, 5, 3)):
+            Avaliacao.objects.create(usuario=user, jogo=rated, nota=note)
+
+        response = self.client.get('/api/pc/games/')
+        self.assertEqual(response.status_code, 200)
+        games = {item['id']: item for item in response.data}
+        self.assertEqual(games[self.game.pk]['avaliacoes_count'], 0)
+        self.assertIsNone(games[self.game.pk]['nota_media_comunidade'])
+        self.assertEqual(games[rated.pk]['avaliacoes_count'], 3)
+        self.assertEqual(float(games[rated.pk]['nota_media_comunidade']), 4.0)
+
+    def test_catalog_only_marks_existing_local_downloads_available(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from tempfile import TemporaryDirectory
+        from django.test import override_settings
+
+        with TemporaryDirectory() as directory, override_settings(MEDIA_ROOT=directory):
+            response = self.client.get('/api/pc/games/')
+            item = next(game for game in response.data if game['id'] == self.game.pk)
+            self.assertFalse(item['download_disponivel'])
+            self.assertEqual(item['download_status'], 'unavailable')
+
+            self.game.arquivo_instalacao.save('installer.zip', SimpleUploadedFile('installer.zip', b'valid'))
+            response = self.client.get('/api/pc/games/')
+            item = next(game for game in response.data if game['id'] == self.game.pk)
+            self.assertTrue(item['download_disponivel'])
+            self.assertEqual(item['download_status'], 'verified')
+
+
 class AccountSecurityTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -146,6 +185,7 @@ class AccountSecurityTests(TestCase):
             self.assertEqual(response.status_code, 200)
             game = response.data[0] if isinstance(response.data, list) else response.data
             self.assertTrue(game['download_disponivel'])
+            self.assertEqual(game['download_status'], 'external')
             self.assertNotIn('link_download', game)
             self.assertNotIn('arquivo_instalacao', game)
         Biblioteca.objects.create(usuario=self.owner, jogo=self.game)

@@ -10,6 +10,8 @@ import { ProfileMenuComponent } from './profile-menu.component';
 import { ImageDirective } from './image.directive';
 import { gameImageUrl } from './game-image';
 
+const MINIMUM_RATINGS_FOR_RANKING = 3;
+
 // Some legacy catalog entries contain UTF-8 read as code page 850.
 const LEGACY_CATALOG_CHARACTERS = new Map<string, string>([
   ["├Ç", "À"], ["├ü", "Á"], ["├é", "Â"], ["├â", "Ã"],
@@ -50,7 +52,12 @@ export class HomeComponent implements OnInit {
   readonly loading = signal(true);
   readonly error = signal(false);
   readonly query = signal('');
-  readonly freeOnly = signal(false);
+  readonly priceFilter = signal<'all' | 'free' | 'paid'>('all');
+  readonly availabilityFilter = signal<'all' | 'verified' | 'external' | 'unavailable'>('all');
+  readonly platformFilter = signal('all');
+  readonly yearFilter = signal<number | 'all'>('all');
+  readonly minPrice = signal<number | null>(null);
+  readonly maxPrice = signal<number | null>(null);
   readonly category = signal<number | 'all'>('all');
   readonly featuredGames = computed(() => {
     const games = this.games();
@@ -102,24 +109,53 @@ export class HomeComponent implements OnInit {
     this.games().forEach((game) => { if (game.categoria && game.categoria_nome) seen.set(game.categoria, game.categoria_nome); });
     return Array.from(seen, ([id, name]) => ({ id, name }));
   });
+  readonly platforms = computed(() => {
+    const platforms = new Map<string, string>();
+    this.games().forEach(game => {
+      const slug = game.plataforma_slug || 'pc';
+      platforms.set(slug, game.plataforma_nome || 'PC');
+    });
+    return Array.from(platforms, ([slug, name]) => ({ slug, name }));
+  });
+  readonly years = computed(() => Array.from(new Set(
+    this.games().map(game => game.ano_lancamento).filter((year): year is number => !!year)
+  )).sort((a, b) => b - a));
   readonly filteredGames = computed(() => {
     const search = this.query().trim().toLocaleLowerCase();
     return this.games().filter((game) => {
       const matchesCategory = this.category() === 'all' || game.categoria === this.category();
       const searchable = `${game.titulo} ${game.descricao} ${game.desenvolvedor ?? ''}`.toLocaleLowerCase();
-      const matchesPrice = !this.freeOnly() || game.gratuito;
-      return matchesCategory && matchesPrice && (!search || searchable.includes(search));
+      const price = Number(game.preco) || 0;
+      const matchesPriceType = this.priceFilter() === 'all'
+        || (this.priceFilter() === 'free' ? game.gratuito : !game.gratuito);
+      const matchesPriceRange = (this.minPrice() === null || price >= this.minPrice()!)
+        && (this.maxPrice() === null || price <= this.maxPrice()!);
+      const status = game.download_status ?? (game.download_disponivel ? 'external' : 'unavailable');
+      const matchesAvailability = this.availabilityFilter() === 'all' || status === this.availabilityFilter();
+      const matchesPlatform = this.platformFilter() === 'all'
+        || (game.plataforma_slug || 'pc') === this.platformFilter();
+      const matchesYear = this.yearFilter() === 'all' || game.ano_lancamento === this.yearFilter();
+      return matchesCategory && matchesPriceType && matchesPriceRange && matchesAvailability
+        && matchesPlatform && matchesYear && (!search || searchable.includes(search));
     });
   });
 
   readonly page = signal(1);
-  readonly order = signal<'featured' | 'rating' | 'title'>('featured');
+  readonly order = signal<'featured' | 'rating' | 'title' | 'newest'>('featured');
   readonly pageSize = 8;
   readonly sortedGames = computed(() => {
     const games = [...this.filteredGames()];
     const order = this.order();
     if (order === 'title') return games.sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
-    if (order === 'rating') return games.sort((a, b) => Number(b.avaliacao ?? 0) - Number(a.avaliacao ?? 0));
+    if (order === 'newest') return games.sort((a, b) =>
+      Date.parse(b.data_criacao ?? '') - Date.parse(a.data_criacao ?? ''));
+    if (order === 'rating') return games.sort((a, b) => {
+      const ratingA = this.rankableRating(a);
+      const ratingB = this.rankableRating(b);
+      if (ratingA === null && ratingB !== null) return 1;
+      if (ratingB === null && ratingA !== null) return -1;
+      return (ratingB ?? 0) - (ratingA ?? 0) || a.titulo.localeCompare(b.titulo, 'pt-BR');
+    });
     const front = this.featuredGames().filter(game => game !== this.spotlight());
     return [...front.filter(game => games.includes(game)), ...games.filter(game => !front.includes(game))];
   });
@@ -171,7 +207,12 @@ export class HomeComponent implements OnInit {
     this.page.set(1);
     this.query.set('');
     this.category.set('all');
-    this.freeOnly.set(false);
+    this.priceFilter.set('all');
+    this.availabilityFilter.set('all');
+    this.platformFilter.set('all');
+    this.yearFilter.set('all');
+    this.minPrice.set(null);
+    this.maxPrice.set(null);
     if (this.route.snapshot.queryParamMap.has('q')) {
       void this.router.navigate([], {
         relativeTo: this.route,
@@ -189,6 +230,23 @@ export class HomeComponent implements OnInit {
   }
   imageUrl = gameImageUrl;
   formatPrice(game: Game): string { return game.gratuito ? 'Grátis' : Number(game.preco).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+  ratingLabel(game: Game): string {
+    const count = game.avaliacoes_count ?? 0;
+    const rating = game.nota_media_comunidade;
+    if (!count || rating === null || rating === undefined) return 'Sem avaliações';
+    return `${Number(rating).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${count})`;
+  }
+  downloadStatus(game: Game): string {
+    const status = game.download_status ?? (game.download_disponivel ? 'external' : 'unavailable');
+    if (status === 'verified') return 'Arquivo presente';
+    if (status === 'external') return 'Link externo (validado ao baixar)';
+    return 'Sem download pronto';
+  }
+  private rankableRating(game: Game): number | null {
+    if ((game.avaliacoes_count ?? 0) < MINIMUM_RATINGS_FOR_RANKING
+      || game.nota_media_comunidade === null || game.nota_media_comunidade === undefined) return null;
+    return Number(game.nota_media_comunidade);
+  }
   toggleFavorite(game: Game): void {
     if (!localStorage.getItem('spacegames_access')) {
       void this.router.navigateByUrl('/login');

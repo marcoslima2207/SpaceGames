@@ -159,6 +159,8 @@
               @if (current.instrucoes) { <h3>Como executar</h3><p class="game-description">{{ current.instrucoes }}</p> }
               <a [routerLink]="['/retro/emulators']" [queryParams]="{ platform: current.plataforma_slug }">Emuladores para {{ current.plataforma_nome }}</a>
             } @else {
+              @if (current.idioma) { <p>Idioma: {{ current.idioma }}</p> }
+              @if (current.formato) { <p>Formato do arquivo: {{ current.formato }}</p> }
               @if (current.tamanho_bytes) { <p>Tamanho do arquivo: {{ (current.tamanho_bytes / 1048576).toFixed(1) }} MB</p> }
               @if (current.requisitos_minimos) { <h3>Requisitos mínimos</h3><p class="game-description">{{ current.requisitos_minimos }}</p> }
               @if (current.requisitos_recomendados) { <h3>Requisitos recomendados</h3><p class="game-description">{{ current.requisitos_recomendados }}</p> }
@@ -232,9 +234,7 @@
               <div><dt>Lançamento</dt><dd>{{ current.ano_lancamento }}</dd></div>
             }
             <div><dt>Formato</dt><dd>Digital</dd></div>
-            @if (current.download_disponivel) {
-              <div><dt>Download</dt><dd>Disponível no SpaceGames</dd></div>
-            }
+            <div><dt>Disponibilidade</dt><dd>{{ downloadStatus(current) }}</dd></div>
           </dl>
         </aside>
       </div>

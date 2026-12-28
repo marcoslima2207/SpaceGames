@@ -35,6 +35,14 @@
 .explore-sort label { display: flex; align-items: center; gap: 5px; border-radius: 7px; }
 .explore-sort label > span { color: var(--muted); }
 .explore-sort select { color: var(--white); background: var(--preview-card); border: none; font: inherit; }
+.explore-refinements { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: -4px 0 14px; }
+.explore-refinements label { display: grid; gap: 3px; color: var(--muted); font-size: .68rem; }
+.explore-refinements select, .explore-refinements input {
+  min-height: 31px; max-width: 180px; padding: 5px 8px; color: var(--white);
+  background: var(--preview-card); border: 1px solid var(--preview-edge); border-radius: 6px; font: inherit;
+}
+.explore-refinements input { width: 92px; }
+.explore-refinements .explore-clear { border-radius: 6px; min-height: 31px; }
 .explore-hero {
   position: relative;
   isolation: isolate;
@@ -141,6 +149,7 @@
 .explore-hero-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .explore-meta { color: var(--muted); margin: 0; font-size: .7rem; line-height: 1.4; }
 .explore-meta b { color: #ffc36b; }
+.explore-status { margin: 3px 0 0; color: var(--muted); font-size: .66rem; }
 .light-theme .explore-meta b { color: #875000; }
 .explore-description { color: var(--muted); font-size: .84rem; margin: 10px 0 15px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .explore-actions { display: flex; align-items: center; gap: 8px; }

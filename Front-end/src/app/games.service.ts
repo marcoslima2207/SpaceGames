@@ -16,8 +16,12 @@ export interface Game {
   categoria_nome?: string;
   desenvolvedor?: string;
   avaliacao?: number | string;
+  nota_media_comunidade?: number | string | null;
+  avaliacoes_count?: number;
   ano_lancamento?: number;
+  data_criacao?: string;
   download_disponivel?: boolean;
+  download_status?: 'verified' | 'external' | 'unavailable';
   plataforma_slug?: string | null;
   plataforma_nome?: string | null;
   slug_retro?: string | null;

@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.conf import settings
-from django.db.models import Count, Exists, OuterRef, Prefetch, Q
+from django.db.models import Avg, Count, Exists, OuterRef, Prefetch, Q
 from django.utils.dateparse import parse_date
 from django.http import Http404
 from rest_framework import status, viewsets
@@ -50,8 +50,13 @@ from .permissions import (
 
 
 class JogoViewSet(viewsets.ModelViewSet):
-    queryset = Jogo.objects.pc().select_related('categoria')
     serializer_class = JogoSerializer
+
+    def get_queryset(self):
+        return Jogo.objects.pc().select_related('categoria').annotate(
+            nota_media_comunidade=Avg('avaliacoes__nota'),
+            avaliacoes_total=Count('avaliacoes', distinct=True),
+        )
 
     def get_permissions(self):
         if self.request.method in SAFE_METHODS:

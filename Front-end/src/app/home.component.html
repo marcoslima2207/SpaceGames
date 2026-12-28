@@ -38,12 +38,32 @@
             <button type="button" [attr.aria-pressed]="category() === item.id" (click)="selectCategory(item.id)">{{ item.name }}</button>
           }
         </div>
-        <div class="explore-sort">
-          <button type="button" [attr.aria-pressed]="freeOnly()" (click)="freeOnly.set(!freeOnly()); page.set(1)">Gratuitos</button>
-          <label><span>Ordenar</span><select aria-label="Ordenar jogos" [ngModel]="order()" (ngModelChange)="order.set($event); page.set(1)">
-            <option value="featured">Em destaque</option><option value="rating">Melhor avaliados</option><option value="title">Título (A–Z)</option>
-          </select></label>
-        </div>
+      </div>
+      <div class="explore-refinements" aria-label="Filtros do catálogo">
+        <label><span>Plataforma</span><select [ngModel]="platformFilter()" (ngModelChange)="platformFilter.set($event); page.set(1)">
+          <option value="all">Todas</option>
+          @for (item of platforms(); track item.slug) { <option [value]="item.slug">{{ item.name }}</option> }
+        </select></label>
+        <label><span>Ano</span><select [ngModel]="yearFilter()" (ngModelChange)="yearFilter.set($event === 'all' ? 'all' : +$event); page.set(1)">
+          <option value="all">Todos</option>
+          @for (year of years(); track year) { <option [value]="year">{{ year }}</option> }
+        </select></label>
+        <label><span>Preço</span><select [ngModel]="priceFilter()" (ngModelChange)="priceFilter.set($event); page.set(1)">
+          <option value="all">Todos</option><option value="free">Grátis</option><option value="paid">Pagos</option>
+        </select></label>
+        <label><span>De (R$)</span><input type="number" min="0" step="0.01" [ngModel]="minPrice() ?? ''"
+          (ngModelChange)="minPrice.set($event === '' ? null : +$event); page.set(1)" aria-label="Preço mínimo"></label>
+        <label><span>Até (R$)</span><input type="number" min="0" step="0.01" [ngModel]="maxPrice() ?? ''"
+          (ngModelChange)="maxPrice.set($event === '' ? null : +$event); page.set(1)" aria-label="Preço máximo"></label>
+        <label><span>Disponibilidade</span><select [ngModel]="availabilityFilter()" (ngModelChange)="availabilityFilter.set($event); page.set(1)">
+          <option value="all">Todos</option><option value="verified">Arquivo presente</option>
+          <option value="external">Link externo</option><option value="unavailable">Sem download pronto</option>
+        </select></label>
+        <label><span>Ordenar</span><select aria-label="Ordenar jogos" [ngModel]="order()" (ngModelChange)="order.set($event); page.set(1)">
+          <option value="featured">Em destaque</option><option value="newest">Adicionados recentemente</option>
+          <option value="rating">Mais bem avaliados (3+ avaliações)</option><option value="title">Título (A–Z)</option>
+        </select></label>
+        <button type="button" class="explore-clear" (click)="clearFilters()">Limpar filtros</button>
       </div>
 
       @if (featuredGame(); as game) {
@@ -61,7 +81,8 @@
           <div class="explore-hero-copy">
             <span class="explore-kicker">✦ Em destaque</span>
             <h2 id="explore-featured">{{ game.titulo }}</h2>
-            <p class="explore-meta">{{ game.categoria_nome || 'Jogo digital' }} <span>·</span> <b>★</b> {{ game.avaliacao || '—' }} <span>·</span> {{ formatPrice(game) }}</p>
+            <p class="explore-meta">{{ game.categoria_nome || 'Jogo digital' }} <span>·</span>
+              @if (game.avaliacoes_count) { <b>★</b> } {{ ratingLabel(game) }} <span>·</span> {{ formatPrice(game) }}</p>
             <p class="explore-description">{{ game.descricao }}</p>
             <div class="explore-actions">
               <a class="explore-action" [routerLink]="['/jogo', game.id]">Ver jogo <span aria-hidden="true">↗</span></a>
@@ -109,7 +130,9 @@
               <ng-container [ngTemplateOutlet]="favorite" [ngTemplateOutletContext]="{ $implicit: game }" />
               <div class="explore-card-info">
                 <div><h3>{{ game.titulo }}</h3>
-                  <p class="explore-meta">{{ game.categoria_nome || 'Jogo digital' }} <span>·</span> <b>★</b> {{ game.avaliacao || '—' }} <span>·</span> {{ formatPrice(game) }}</p>
+                  <p class="explore-meta">{{ game.categoria_nome || 'Jogo digital' }} <span>·</span>
+                    @if (game.avaliacoes_count) { <b>★</b> } {{ ratingLabel(game) }} <span>·</span> {{ formatPrice(game) }}</p>
+                  <p class="explore-status">{{ downloadStatus(game) }}</p>
                 </div>
                 <a class="explore-action" [routerLink]="['/jogo', game.id]" [attr.aria-label]="'Ver jogo ' + game.titulo">Ver jogo <span aria-hidden="true">↗</span></a>
               </div>
